@@ -1,0 +1,5 @@
+modele,famille,estimation_s,prevision_s,total_s,n_parametres
+"MLP(16,8)",Deep learning,4.45277,0.00184,4.45461,353
+"Forêt(500, prof=8)",ML arborescent,1.12652,0.18535,1.31187,16654
+"Boosting(300, lr=0.05)",ML arborescent,0.41159,0.00346,0.41505,900
+Ridge(alpha=1000),ML linéaire,0.00131,0.00086,0.00217,13

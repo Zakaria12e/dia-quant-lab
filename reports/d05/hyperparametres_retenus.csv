@@ -1,0 +1,18 @@
+modele,hyperparametre,valeur
+Ridge(alpha=1000),alpha,1000.0
+"Forêt(500, prof=8)",n_estimators,500
+"Forêt(500, prof=8)",max_depth,8
+"Forêt(500, prof=8)",min_samples_leaf,10
+"Forêt(500, prof=8)",max_features,sqrt
+"Boosting(300, lr=0.05)",n_estimators,300
+"Boosting(300, lr=0.05)",learning_rate,0.05
+"Boosting(300, lr=0.05)",max_depth,1
+"Boosting(300, lr=0.05)",subsample,0.8
+"MLP(16,8)",couches,"[16, 8]"
+"MLP(16,8)",dropout,0.4
+"MLP(16,8)",lr,0.0005
+"MLP(16,8)",weight_decay,0.0001
+"MLP(16,8)",batch_size,64
+"MLP(16,8)",epoques_effectuees,205
+"MLP(16,8)",meilleure_epoque,175
+"MLP(16,8)",patience,30

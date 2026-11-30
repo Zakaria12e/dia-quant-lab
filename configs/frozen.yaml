@@ -37,3 +37,13 @@ risk:
   capital: 100000
   es_n_sim: 5000                 # tirages Monte-Carlo du test ES d'Acerbi-Székely (seed globale)
   seuil_tests: 0.05              # seuil de rejet des tests de backtest (Kupiec, Christoffersen, Z2, DM, MZ)
+
+ml:                              # livrable D05 — variables et protocole
+  dia_lags: [1, 2, 3, 4, 5]      # rendements retardés du DIA
+  spy_lags: [1, 2, 3]            # rendements retardés du SPY
+  fenetres_moyenne: [5, 20]      # moyennes glissantes fermées en t-1
+  fenetre_ecart_type: 20
+  utiliser_volatilite_d04: true  # sigma prévu par le modèle de risque (D04)
+  # Les grilles d'hyperparamètres sont dans src/models/ml.py et deep.py :
+  # GRILLE_RIDGE, GRILLE_FORET, GRILLE_BOOSTING, GRILLE_MLP.
+  # Elles ne sont évaluées que sur la VALIDATION (critère d'acceptation).

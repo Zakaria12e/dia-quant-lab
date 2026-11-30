@@ -189,7 +189,7 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 36 tests passent, 0 échec (22 pour D02/D03, 14 ajoutés en D04)
+# Attendu : 64 tests passent, 0 échec (22 D02/D03, 14 D04, 28 D05)
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -229,7 +229,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05)
 
 ### D02 — Données et audit
 
@@ -289,6 +289,27 @@ reports/
 | Fonctions prêtes pour l'application, la stratégie et le paper trading | `src/risk.py` : `save_risk_model()`, `load_risk_model()`, `risk_today()`, `risk_series()` ; `models/risk_params.json` |
 | Notebook exécuté avec sorties | `notebooks/04_risque.ipynb` |
 
+### D05 — Machine Learning et Deep Learning
+
+| Exigence du cahier | Fichier(s) livré(s) |
+|:---|:---|
+| Modèle linéaire régularisé (Ridge, cible continue) | `src/models/ml.py` : `fit_ridge()` |
+| Modèle arborescent (forêt aléatoire et gradient boosting) | `src/models/ml.py` : `fit_foret()`, `fit_boosting()` |
+| MLP compact PyTorch sous protocole temporel | `src/models/deep.py` : `construire_mlp()`, `fit_mlp()` |
+| Protocole d'entraînement (scaler ajusté sur l'apprentissage seul) | `src/ml_features.py` : `Scaler`, `preparer()` |
+| Variables explicatives, toutes datées t−1 au plus tard | `src/ml_features.py` : `build_features()` ; inclut `sigma_d04` issu de D04 |
+| Recherche d'hyperparamètres limitée à la validation | `src/models/ml.py` : `selectionner()` (lève une exception sur le test) → `reports/d05/grille_*.csv` |
+| Hyperparamètres retenus | `reports/d05/hyperparametres_retenus.csv` |
+| Baselines communes avec D03 | `src/ml_pipeline.py` : `baselines()` (réutilise `econometrics.py`) |
+| Comparatifs validation et test (mêmes métriques que D03) | `reports/d05/comparatif_validation.csv`, `comparatif_test.csv` |
+| Prévisions datées | `reports/d05/previsions_datees_validation.csv`, `previsions_datees_test.csv` |
+| Temps de calcul (axe B09) | `src/ml_pipeline.py` : `tableau_couts()` → `reports/d05/temps_calcul.csv` |
+| Importances et coefficients | `reports/d05/importances.csv`, `figures/importances.png` |
+| Courbe d'apprentissage du MLP (arrêt anticipé sur la validation) | `reports/d05/mlp_courbe_apprentissage.csv`, `figures/mlp_courbe_apprentissage.png` |
+| Figure de synthèse : précision contre coût | `reports/d05/figures/precision_contre_cout.png` |
+| Anti-fuite, normalisation, protocole, reproductibilité (28 tests) | `tests/test_ml.py` |
+| Notebook exécuté avec sorties | `notebooks/05_ml_dl.ipynb` |
+
 ### Paramètres gelés (configs/frozen.yaml)
 
 | Paramètre | Valeur |
@@ -310,6 +331,11 @@ reports/
 | Risque : écart-type glissant | fenêtre de 20 séances |
 | Risque : capital | 100 000 $ |
 | Risque : tests ES d'Acerbi-Székely | 5 000 simulations, seuil des tests 5 % |
+| ML : retards DIA | 1, 2, 3, 4, 5 |
+| ML : retards SPY | 1, 2, 3 |
+| ML : moyennes glissantes | 5 et 20 séances, fermées en t−1 |
+| ML : écart-type glissant | 20 séances |
+| ML : volatilité du D04 en variable | oui (`sigma_d04`) |
 
 ---
 
@@ -319,7 +345,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 36 passed
+python -m pytest -q                            # attendu : 64 passed
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -381,3 +407,81 @@ Chacun de nous doit pouvoir expliquer les modèles, le backtest et la chaîne de
 Les seeds et les paramètres gelés sont versionnés dans `configs/frozen.yaml`. Les graphiques sont titrés, les unités indiquées, les prévisions confrontées à leurs réalisations. Quand une approche échoue, nous l'expliquons plutôt que de la retirer du rapport : un échec compris vaut mieux qu'un résultat flatteur inexpliqué.
 
 Aucun argent réel n'intervient à aucune étape du projet, et aucun compte de courtage réel n'est ouvert.
+
+---
+
+## 11. Reproduire D05
+
+### Commandes
+
+```bash
+python -m pip install -r requirements.txt      # ajoute scikit-learn
+
+# PyTorch s'installe SEPAREMENT, en version CPU. La roue par defaut de PyPI
+# est une version CUDA de ~2 Go dont les DLL echouent sur une machine sans
+# GPU NVIDIA (Windows : OSError WinError 1114 sur c10.dll).
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+python -m pytest tests/test_ml.py -q           # attendu : 28 passed
+# sans PyTorch : 25 passed, 3 skipped
+python -m nbconvert --to notebook --execute --inplace notebooks/05_ml_dl.ipynb
+# Durée ~1 min — exécute le notebook, écrit reports/d05/ et ses figures
+```
+
+Sans PyTorch, tout D05 reste exécutable sauf le MLP : les trois tests du MLP
+sont ignorés proprement — y compris si PyTorch est installé mais cassé, cas
+détecté par `tests/test_ml.py::_torch_disponible` — et
+`ml_pipeline.executer(avec_mlp=False)` produit les comparatifs sans lui.
+
+Si l'import de PyTorch échoue sous Windows avec `WinError 1114` sur `c10.dll`,
+c'est la roue CUDA : la désinstaller et reprendre la commande CPU ci-dessus. Si
+l'erreur persiste, installer le
+[Microsoft Visual C++ Redistributable x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+Le notebook lit le snapshot Parquet le plus récent de `data/` et le modèle de
+risque `models/risk_params.json` : aucune connexion réseau n'est nécessaire. Si
+`risk_params.json` est absent, la variable `sigma_d04` est simplement omise et
+le reste fonctionne.
+
+### Alternative sans notebook
+
+```python
+from src import ml_pipeline as P
+out = P.executer()            # sélection sur validation, ajustement, comparatifs
+P.ecrire_rapports(out)        # écrit reports/d05/
+print(P.synthese(out))
+```
+
+### Fichiers produits
+
+```
+reports/d05/
+  comparatif_validation.csv         RMSE, MAE, Dir acc, R2_oos, DM, coût — validation
+  comparatif_test.csv               idem sur le test
+  previsions_datees_validation.csv  réalisations et prévisions de chaque modèle
+  previsions_datees_test.csv        idem sur le test
+  grille_ridge.csv                  grille explorée, RMSE de validation
+  grille_foret.csv                  idem forêt aléatoire
+  grille_boosting.csv               idem gradient boosting
+  grille_mlp.csv                    architectures comparées, nombre de paramètres
+  hyperparametres_retenus.csv       hyperparamètres du modèle final, par modèle
+  importances.csv                   coefficients Ridge et importances des arbres
+  temps_calcul.csv                  estimation, prévision, total, nombre de paramètres
+  mlp_courbe_apprentissage.csv      pertes par époque, apprentissage et validation
+  figures/
+    comparatif_rmse.png             RMSE par modèle, validation et test
+    precision_contre_cout.png       figure de synthèse de la variante B09
+    mlp_courbe_apprentissage.png    arrêt anticipé sur la validation
+    importances.png                 importance des variables
+```
+
+### Protocole, en trois lignes
+
+1. Variables de la ligne `t` construites uniquement à partir d'information
+   datée `t−1` au plus tard — `tests/test_ml.py` le vérifie en perturbant
+   `r(t)` et en contrôlant qu'aucune variable des lignes ≤ `t` ne bouge.
+2. `Scaler` ajusté sur l'apprentissage seul : la validation n'est donc pas
+   centrée, et un test l'assert.
+3. Hyperparamètres choisis sur la validation ; `selectionner()` lève une
+   exception si on lui demande le test. Paramètres ensuite gelés, comme en
+   D03 et D04.

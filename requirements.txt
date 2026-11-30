@@ -13,3 +13,14 @@ nbformat>=5.9
 nbconvert>=7.0
 pytest>=7.4
 pandas-market-calendars>=4.3
+
+# --- D05 : machine learning et deep learning ---
+scikit-learn>=1.4
+
+# PyTorch : NE PAS installer depuis PyPI. La roue par defaut est une version
+# CUDA de ~2 Go dont les DLL echouent a s'initialiser sur une machine sans
+# GPU NVIDIA (Windows : OSError WinError 1114 sur c10.dll).
+# Installer la version CPU, a part, APRES ce fichier :
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+# D05 reste executable sans PyTorch : les tests du MLP sont ignores et
+# ml_pipeline.executer(avec_mlp=False) produit les comparatifs sans lui.
