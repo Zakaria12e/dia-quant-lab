@@ -164,3 +164,97 @@ def cartes_accueil() -> dict:
     rapports = _signature("reports/d05/comparatif_validation.csv", "reports/d05/comparatif_test.csv",
                           "reports/d06/resultats_nets.csv", *sorted((RACINE / "tests").glob("test_*.py")))
     return _cartes_accueil(signature_snapshot(), signature_modeles(), rapports)
+
+
+# --------------------------------------------------------------------------- Market Data
+
+@st.cache_data(show_spinner="Audit qualité du snapshot…")
+def _audit(sig: tuple) -> pd.DataFrame:
+    from src.quality import audit
+    return audit(D.load_ohlcv(sig[0][0]))
+
+
+def audit_qualite() -> pd.DataFrame:
+    """``quality.audit`` sur le snapshot courant (même fonction que le notebook D02)."""
+    return _audit(signature_snapshot())
+
+
+@st.cache_data(show_spinner=False)
+def _jours_extremes(sig: tuple) -> pd.DataFrame:
+    from src import marche as M
+    return M.jours_extremes(D.load_ohlcv(sig[0][0]))
+
+
+def jours_extremes() -> pd.DataFrame:
+    """``marche.jours_extremes`` (|r| > 5 σ, même règle que l'audit)."""
+    return _jours_extremes(signature_snapshot())
+
+
+@st.cache_data(show_spinner=False)
+def _provenance(sig: tuple) -> pd.DataFrame:
+    from src import marche as M
+    return M.provenance(sig[0][0])
+
+
+def provenance() -> pd.DataFrame:
+    """Tableau « Provenance » de data/README.md."""
+    return _provenance(_signature("data/README.md"))
+
+
+# --------------------------------------------------------------------------- Model Laboratory
+
+def _signature_rapports(livrable: str) -> tuple:
+    return _signature(*sorted((RACINE / "reports" / livrable.lower()).glob("*.csv")))
+
+
+@st.cache_data(show_spinner=False)
+def _comparatif_affichage(livrable: str, fenetre: str, sig: tuple) -> pd.DataFrame:
+    from src import laboratoire as L
+    return L.comparatif_affichage(livrable, fenetre)
+
+
+def comparatif_affichage(livrable: str, fenetre: str) -> pd.DataFrame:
+    """``laboratoire.comparatif_affichage`` (comparatif enregistré, unités d'affichage)."""
+    return _comparatif_affichage(livrable, fenetre, _signature_rapports(livrable))
+
+
+@st.cache_data(show_spinner=False)
+def _modeles(livrable: str, sig: tuple) -> list:
+    from src import laboratoire as L
+    return L.modeles(livrable)
+
+
+def modeles(livrable: str) -> list:
+    return _modeles(livrable, _signature_rapports(livrable))
+
+
+@st.cache_data(show_spinner=False)
+def _previsions_modele(livrable: str, modele: str, sig: tuple, sig_snap: tuple) -> pd.DataFrame:
+    from src import laboratoire as L
+    return L.previsions_modele(livrable, modele, D.load_closes(sig_snap[0][0]).index)
+
+
+def previsions_modele(livrable: str, modele: str) -> pd.DataFrame:
+    """``laboratoire.previsions_modele`` (prévision datée, réalisé, résidu)."""
+    return _previsions_modele(livrable, modele, _signature_rapports(livrable), signature_snapshot())
+
+
+@st.cache_data(show_spinner=False)
+def _temps_calcul(livrable: str, sig: tuple) -> pd.DataFrame:
+    from src import laboratoire as L
+    return L.temps_calcul(livrable)
+
+
+def temps_calcul(livrable: str) -> pd.DataFrame:
+    return _temps_calcul(livrable, _signature_rapports(livrable))
+
+
+@st.cache_data(show_spinner=False)
+def _precision_cout(sig: tuple) -> tuple:
+    from src import laboratoire as L
+    return L.precision_cout(), L.resume_test()
+
+
+def precision_cout() -> tuple:
+    """(``laboratoire.precision_cout()``, ``laboratoire.resume_test()``)."""
+    return _precision_cout(_signature_rapports("D03") + _signature_rapports("D05"))

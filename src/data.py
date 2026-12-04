@@ -44,6 +44,14 @@ def download_snapshot(config: dict | None = None) -> Path:
     start = cfg["download"]["start"]
     end = cfg["download"]["end"]
 
+    # Un snapshot daté n'est JAMAIS écrasé : vérifié avant toute requête réseau.
+    path = _DATA_DIR / f"dia_spy_{date.today().isoformat()}.parquet"
+    if path.exists():
+        raise FileExistsError(
+            f"Le snapshot {path.name} existe déjà : un snapshot daté n'est jamais écrasé. "
+            "Réessayer un autre jour, ou déplacer le fichier existant à la main."
+        )
+
     try:
         raw = yf.download(
             tickers,
