@@ -229,7 +229,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06)
 
 ### D02 — Données et audit
 
@@ -310,6 +310,27 @@ reports/
 | Anti-fuite, normalisation, protocole, reproductibilité (28 tests) | `tests/test_ml.py` |
 | Notebook exécuté avec sorties | `notebooks/05_ml_dl.ipynb` |
 
+### D06 — Stratégie et backtest
+
+| Exigence du cahier | Fichier(s) livré(s) |
+|:---|:---|
+| Moteur d'ordres simulés (exécution à l'ouverture t+1, valorisation à la clôture) | `src/backtest.py` : `simuler()`, `executer_ordre()` |
+| Règles écrites (seuils avec hystérésis, sizing par le risque D04, bande de rebalancement) | `src/strategy.py` : `poids_signal()`, `poids_risque()`, `decider()` ; notebook D06 §1 |
+| Prévisions alignées sur la date d'exécution | `src/strategy.py` : `charger_signaux()` (D03 et D05, en % par jour) |
+| Choix des paramètres sur la validation seule (meilleur Sharpe net) | `src/backtest.py` : `selectionner_parametres()` → `reports/d06/grille_validation.csv`, `models/strategy_params.json` |
+| Résultats nets (rendement, volatilité, Sharpe, drawdown, turnover, frais, transactions, temps investi, perte extrême, VaR / ES, stabilité) | `src/backtest.py` : `metriques()`, `stabilite()`, `evaluer()` → `reports/d06/resultats_nets.csv` |
+| Journal des trades, avec le motif de chaque décision | `simuler()["journal"]` → `reports/d06/journal_trades_test.csv` |
+| Comparaison buy-and-hold, cash et moyenne mobile | `src/backtest.py` : `strategies_reference()` ; `src/strategy.py` : `decider_moyenne_mobile()` → `reports/d06/courbe_capital.csv`, `figures/courbe_capital.png`, `figures/drawdown.png` |
+| Scénario à coûts doublés | `evaluer()` (coûts ×1 et ×2), `couts_journal()` → `reports/d06/sensibilite_couts.csv` |
+| Expérience B09 : gain hors échantillon contre coût de calcul et turnover | `src/backtest.py` : `tableau_efficience_b09()` → `reports/d06/efficience_b09.csv`, `figures/efficience_b09.png` |
+| Frais et glissement testés | `tests/test_strategy_backtest.py` : `test_frais_achat_10000_usd`, `test_glissement_achat_plus_cher_vente_moins_cher` |
+| Calendrier testé (vendredi, jour férié, jamais le jour même) | `test_calendrier_vendredi_et_jour_ferie` |
+| Exposition testée (cash ≥ 0, quantité ≥ 0, 0 ≤ w ≤ 1) | `test_exposition_simulation_aleatoire`, `test_exposition_poids_hors_bornes_borne` |
+| Absence de leakage testée (falsification après une date, alignement des prévisions) | `test_anti_fuite_falsification_apres_cut`, `test_alignement_colonne_date_d05_est_la_date_cible`, `test_alignement_prevision_utilisee_en_t_est_celle_de_t_plus_1` |
+| Buy-and-hold, coûts doublés, hystérésis, bande, décision du jour testés | `test_buy_and_hold_valeur_finale_calcul_manuel`, `test_couts_doubles`, `test_hysteresis`, `test_bande_variation_010_sans_ordre`, `test_decision_today_egale_derniere_ligne_de_decider` |
+| Décision du jour pour l'application (D07) et le paper trading (D08) | `src/strategy.py` : `decision_today()` |
+| Notebook exécuté avec sorties | `notebooks/06_strategie_backtest.ipynb` |
+
 ### Paramètres gelés (configs/frozen.yaml)
 
 | Paramètre | Valeur |
@@ -336,6 +357,15 @@ reports/
 | ML : moyennes glissantes | 5 et 20 séances, fermées en t−1 |
 | ML : écart-type glissant | 20 séances |
 | ML : volatilité du D04 en variable | oui (`sigma_d04`) |
+| Stratégie : capital | 100 000 $ fictifs, long ou cash, fraction investie dans [0, 1] |
+| Stratégie : coûts par côté | frais 0,05 % + glissement 0,05 % = 0,10 % ; sensibilité × 2 |
+| Stratégie : taux sans risque du Sharpe | 0 % (cash non rémunéré) |
+| Stratégie : quantités | fractionnaires autorisées |
+| Stratégie : sources de prévision | historical_mean, SARIMAX, Ridge, Forêt, Boosting, MLP |
+| Stratégie : grille (validation seule) | seuil d'entrée 0 ; 0,02 ; 0,05 % · seuil de sortie −0,05 ; −0,02 ; 0 % · volatilité cible aucune ou 1 % · bande 0 ; 0,10 ; 0,25 |
+| Stratégie : plafond de risque | w ≤ 2 000 $ / VaR 95 % prévue (D04) |
+| Stratégie : règle de choix | meilleur Sharpe net de validation, fixée avant le test |
+| Stratégie : moyenne mobile de référence | MM 20 contre MM 100 séances |
 
 ---
 
@@ -485,3 +515,70 @@ reports/d05/
 3. Hyperparamètres choisis sur la validation ; `selectionner()` lève une
    exception si on lui demande le test. Paramètres ensuite gelés, comme en
    D03 et D04.
+
+---
+
+## 13. Reproduire D06
+
+### Commandes
+
+```bash
+python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
+python -m pytest tests/test_strategy_backtest.py -q   # attendu : 13 passed
+python -m pytest -q                            # sans PyTorch : 74 passed, 3 skipped (MLP de D05)
+python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
+# Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
+```
+
+D06 ne ré-estime aucun modèle : il lit les prévisions datées de D03
+(`reports/d03/previsions_datees.csv`) et de D05
+(`reports/d05/previsions_datees_*.csv`), le modèle de risque gelé
+(`models/risk_params.json`) et le snapshot Parquet de `data/`. Aucune connexion
+réseau n'est nécessaire. Les résultats sont identiques d'une exécution à
+l'autre, sauf la date de gel inscrite dans `models/strategy_params.json`. Sous
+Windows, si la console affiche une erreur d'encodage, positionner
+`PYTHONIOENCODING=utf-8`.
+
+### Fichiers produits
+
+```
+models/
+  strategy_params.json           source retenue et paramètres gelés de chaque source
+
+reports/d06/
+  grille_validation.csv          toutes les combinaisons × sources, métriques de validation, colonne retenu
+  resultats_nets.csv             toutes les stratégies × validation / test × coûts ×1 / ×2, toutes les métriques
+  efficience_b09.csv             une ligne par source (test) : Sharpe, turnover, frais, temps de calcul, RMSE, R²_oos
+  sensibilite_couts.csv          Sharpe, rendement et frais aux coûts ×1 et ×2 (test)
+  journal_trades_test.csv        journal des trades de la stratégie retenue sur le test, avec le motif
+  courbe_capital.csv             courbes de capital (stratégie retenue, moyenne mobile, buy-and-hold, cash)
+  figures/
+    courbe_capital.png           capital sur le test, stratégie retenue contre buy-and-hold et cash
+    drawdown.png                 baisse depuis le plus haut, stratégie retenue contre buy-and-hold
+    efficience_b09.png           Sharpe net contre turnover, un point par source
+```
+
+---
+
+## 14. Utiliser la stratégie
+
+L'application (vues Trading Strategy et Backtesting, D07) et le paper trading
+(D08) ne refont pas la sélection : ils relisent `models/strategy_params.json`.
+
+```python
+from src import backtest as B, strategy as S
+from src.data import load_closes
+from src.risk import rendements_pct, risk_series
+
+d = S.decision_today()             # dict : date_decision, date_execution, w_cible, quantite_cible, motif…
+ohlc, signaux = S.charger_ohlc(), S.charger_signaux()
+risque = risk_series(rendements_pct(load_closes()))
+dec = S.decider(signaux[d["source"]], risque, ohlc.index, **d["parametres"], budget_var95_usd=2000)
+sim = B.simuler(dec, ohlc)         # courbe de capital (cash, quantité, valeur, w) + journal des trades
+```
+
+`decision_today` renvoie exactement la dernière ligne de `decider`. Pour le
+paper trading, passer la prévision du lendemain via `signaux=` (Series indexée
+par la date de la séance suivante) : la décision porte alors sur la dernière
+clôture connue. `B.metriques(sim["courbe"], sim["journal"])` donne les
+métriques nettes ; le budget de VaR vaut `S.strategy_config()["budget_var95_usd"]`.
