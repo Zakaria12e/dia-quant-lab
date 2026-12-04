@@ -455,17 +455,29 @@ def regle_moyenne_mobile(closes: pd.Series | pd.DataFrame, courte: int | None = 
 
 
 def decider_moyenne_mobile(closes: pd.Series | pd.DataFrame, calendrier,
-                           courte: int | None = None, longue: int | None = None) -> pd.DataFrame:
+                           courte: int | None = None, longue: int | None = None,
+                           debut=None, fin=None) -> pd.DataFrame:
     """Décisions de la règle des moyennes mobiles, au MÊME format que ``decider``.
 
     Le moteur de backtest peut ainsi la simuler avec les mêmes coûts. Pas de
     sizing par le risque ni de bande : la règle est 0 % ou 100 %.
+
+    ``debut`` / ``fin`` restreignent les DATES D'EXÉCUTION ; la première
+    décision part du cash (w_avant = 0), comme pour ``decider``. Les moyennes
+    utilisent tout l'historique antérieur, connu à la date de décision.
     """
     mm = strategy_config()["moyenne_mobile"]
     courte, longue = courte or mm["courte"], longue or mm["longue"]
     w = regle_moyenne_mobile(closes, courte, longue)
     cal = _index_dates(calendrier).unique().sort_values()
     w = w.reindex(cal[:-1]).dropna()
+    execution = pd.Series(cal[1:], index=cal[:-1]).reindex(w.index)
+    garder = np.ones(len(w), dtype=bool)
+    if debut is not None:
+        garder &= (execution >= pd.Timestamp(debut)).to_numpy()
+    if fin is not None:
+        garder &= (execution <= pd.Timestamp(fin)).to_numpy()
+    w = w[garder]
     lignes, w_act = [], 0.0
     for t, wt in w.items():
         w_cible = float(wt)
