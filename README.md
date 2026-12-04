@@ -189,7 +189,8 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 64 tests passent, 0 échec (22 D02/D03, 14 D04, 28 D05)
+# Attendu : 77 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 13 D06)
+# Sans PyTorch : 74 passent et les 3 tests du MLP de D05 sont ignorés
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -375,7 +376,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 64 passed
+python -m pytest -q                            # attendu : 77 passed (sans PyTorch : 74 passed, 3 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -424,23 +425,7 @@ serie = risk_series(r, modele)         # DataFrame indexé par date_cible : back
 
 ---
 
-## 12. Qui fait quoi
-
-**Hamza Aghazzaf — données, économétrie et risque.** Collecte, audit qualité et snapshots de DIA et SPY (D02). ARIMA, SARIMA et SARIMAX avec SPY retardé (D03). Test ARCH-LM, GARCH(1,1), volatilité prévue, VaR et Expected Shortfall (D04). Vues Market Data et Risk Management.
-
-**Zakaria El Bidali — apprentissage, moteur et simulation.** Ridge ou régression logistique, Random Forest ou gradient boosting, MLP PyTorch (D05). Instrumentation du coût de calcul, mesure centrale de notre variante. Moteur de décision et de backtest (D06). Paper trading et journal exportable (D08). Vues Model Lab, Strategy, Backtesting et Paper Trading.
-
-**Ensemble.** Cadrage et architecture du dépôt (D01). Contrat OpenAPI entre le backend et le frontend, et assemblage de l'application (D07). Tests, seeds et reproductibilité (D09). Rapport et soutenance (D10).
-
-Chacun de nous doit pouvoir expliquer les modèles, le backtest et la chaîne de décision complète — y compris la partie dont il n'est pas responsable.
-
-Les seeds et les paramètres gelés sont versionnés dans `configs/frozen.yaml`. Les graphiques sont titrés, les unités indiquées, les prévisions confrontées à leurs réalisations. Quand une approche échoue, nous l'expliquons plutôt que de la retirer du rapport : un échec compris vaut mieux qu'un résultat flatteur inexpliqué.
-
-Aucun argent réel n'intervient à aucune étape du projet, et aucun compte de courtage réel n'est ouvert.
-
----
-
-## 11. Reproduire D05
+## 12. Reproduire D05
 
 ### Commandes
 
@@ -582,3 +567,19 @@ paper trading, passer la prévision du lendemain via `signaux=` (Series indexée
 par la date de la séance suivante) : la décision porte alors sur la dernière
 clôture connue. `B.metriques(sim["courbe"], sim["journal"])` donne les
 métriques nettes ; le budget de VaR vaut `S.strategy_config()["budget_var95_usd"]`.
+
+---
+
+## 15. Qui fait quoi
+
+**Hamza Aghazzaf — données, économétrie et risque.** Collecte, audit qualité et snapshots de DIA et SPY (D02). ARIMA, SARIMA et SARIMAX avec SPY retardé (D03). Test ARCH-LM, GARCH(1,1), volatilité prévue, VaR et Expected Shortfall (D04). Vues Market Data et Risk Management.
+
+**Zakaria El Bidali — apprentissage, moteur et simulation.** Ridge ou régression logistique, Random Forest ou gradient boosting, MLP PyTorch (D05). Instrumentation du coût de calcul, mesure centrale de notre variante. Moteur de décision et de backtest (D06). Paper trading et journal exportable (D08). Vues Model Lab, Strategy, Backtesting et Paper Trading.
+
+**Ensemble.** Cadrage et architecture du dépôt (D01). Contrat OpenAPI entre le backend et le frontend, et assemblage de l'application (D07). Tests, seeds et reproductibilité (D09). Rapport et soutenance (D10).
+
+Chacun de nous doit pouvoir expliquer les modèles, le backtest et la chaîne de décision complète — y compris la partie dont il n'est pas responsable.
+
+Les seeds et les paramètres gelés sont versionnés dans `configs/frozen.yaml`. Les graphiques sont titrés, les unités indiquées, les prévisions confrontées à leurs réalisations. Quand une approche échoue, nous l'expliquons plutôt que de la retirer du rapport : un échec compris vaut mieux qu'un résultat flatteur inexpliqué.
+
+Aucun argent réel n'intervient à aucune étape du projet, et aucun compte de courtage réel n'est ouvert.
