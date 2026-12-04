@@ -104,11 +104,13 @@ Les modèles de rendement et les modèles de risque sont évalués **séparémen
 
 Une prévision n'est pas une décision, et notre règle est écrite pour que le passage de l'une à l'autre soit vérifiable.
 
-Un signal d'achat n'est émis que si l'avantage attendu dépasse le seuil prévu au protocole — seuil qui intègre la prévision de rendement, la pénalité de risque issue du GARCH, et les coûts estimés de la transaction. Si l'avantage ne couvre pas les coûts, nous ne bougeons pas.
+Un signal d'achat n'est émis que si la prévision du rendement du lendemain dépasse un seuil d'entrée, et la position n'est fermée que si elle passe sous un seuil de sortie plus bas (hystérésis), pour ne pas payer d'allers-retours sur du bruit. Une bande de rebalancement évite aussi de trader pour de petits ajustements. Les seuils sont choisis sur la validation, dans une grille gelée à l'avance (`configs/frozen.yaml`).
+
+Les coûts ne sont pas intégrés au seuil lui-même : la plus haute valeur de la grille (0,05 %) reste inférieure au coût d'un aller-retour (0,20 %). Ils sont payés et mesurés dans le backtest, à chaque ordre. C'est une limite que nous assumons et discutons dans le notebook D06, plutôt que de modifier la grille après avoir lu le test.
 
 Rester liquide est toujours une décision légitime. Une période sans aucun ordre est un résultat valide, à condition qu'elle découle réellement de la règle et non d'un défaut.
 
-Le dimensionnement suit la volatilité prévue : la position se réduit lorsque le GARCH annonce un risque plus élevé.
+Le dimensionnement suit le risque prévu par le modèle de D04 : la position se réduit lorsque la volatilité prévue dépasse une cible, ou lorsque la VaR à 95 % prévue dépasse un budget de 2 000 $.
 
 | Règle | Valeur |
 | :--- | :--- |
@@ -189,8 +191,8 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 77 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 13 D06)
-# Sans PyTorch : 74 passent et les 3 tests du MLP de D05 sont ignorés
+# Attendu : 82 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 18 D06)
+# Sans PyTorch : 79 passent et les 3 tests du MLP de D05 sont ignorés
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -330,6 +332,7 @@ reports/
 | Absence de leakage testée (falsification après une date, alignement des prévisions) | `test_anti_fuite_falsification_apres_cut`, `test_alignement_colonne_date_d05_est_la_date_cible`, `test_alignement_prevision_utilisee_en_t_est_celle_de_t_plus_1` |
 | Buy-and-hold, coûts doublés, hystérésis, bande, décision du jour testés | `test_buy_and_hold_valeur_finale_calcul_manuel`, `test_couts_doubles`, `test_hysteresis`, `test_bande_variation_010_sans_ordre`, `test_decision_today_egale_derniere_ligne_de_decider` |
 | Décision du jour pour l'application (D07) et le paper trading (D08) | `src/strategy.py` : `decision_today()` |
+| Modèle de prévision de la stratégie retenue, gelé (redonne exactement les prévisions de D05, sans fuite) | `src/ml_pipeline.py` : `geler_modele()`, `charger_modele()`, `prevoir()` → `models/prevision_foret.joblib` ; `tests/test_modele_gele.py` |
 | Notebook exécuté avec sorties | `notebooks/06_strategie_backtest.ipynb` |
 
 ### Paramètres gelés (configs/frozen.yaml)
@@ -376,7 +379,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 77 passed (sans PyTorch : 74 passed, 3 skipped)
+python -m pytest -q                            # attendu : 82 passed (sans PyTorch : 79 passed, 3 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -509,8 +512,8 @@ reports/d05/
 
 ```bash
 python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
-python -m pytest tests/test_strategy_backtest.py -q   # attendu : 13 passed
-python -m pytest -q                            # sans PyTorch : 74 passed, 3 skipped (MLP de D05)
+python -m pytest tests/test_strategy_backtest.py tests/test_modele_gele.py -q   # attendu : 18 passed
+python -m pytest -q                            # attendu : 82 passed (sans PyTorch : 79 passed, 3 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
 # Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
 ```
@@ -529,6 +532,7 @@ Windows, si la console affiche une erreur d'encodage, positionner
 ```
 models/
   strategy_params.json           source retenue et paramètres gelés de chaque source
+  prevision_foret.joblib         modèle de prévision de la source retenue (Forêt) et son scaler, pour D08
 
 reports/d06/
   grille_validation.csv          toutes les combinaisons × sources, métriques de validation, colonne retenu
@@ -561,6 +565,11 @@ risque = risk_series(rendements_pct(load_closes()))
 dec = S.decider(signaux[d["source"]], risque, ohlc.index, **d["parametres"], budget_var95_usd=2000)
 sim = B.simuler(dec, ohlc)         # courbe de capital (cash, quantité, valeur, w) + journal des trades
 ```
+
+Pour prévoir une nouvelle séance sans ré-ajuster le modèle :
+`P.prevoir(P.charger_modele("Foret"), X)` (avec `from src import ml_pipeline as P`),
+où `X` vient de `ml_features.build_features` ; la ligne d est la prévision de
+la séance d (rendement log décimal, × 100 pour des %).
 
 `decision_today` renvoie exactement la dernière ligne de `decider`. Pour le
 paper trading, passer la prévision du lendemain via `signaux=` (Series indexée

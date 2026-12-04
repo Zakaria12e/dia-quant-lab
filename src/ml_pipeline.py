@@ -317,3 +317,135 @@ def synthese(out: ResultatD05) -> str:
                       f"({plus_cher['total_s']:.3f} s) contre "
                       f"~0,001 s pour la moyenne historique.")
     return "\n".join(lignes)
+
+
+# ---------------------------------------------------------------------------
+# Modèle de prévision gelé (stratégie D06, paper trading D08)
+# ---------------------------------------------------------------------------
+
+MODELES = RACINE / "models"
+TOLERANCE_GEL = 1e-12        # écart max toléré avec les prévisions de reports/d05
+
+_FABRIQUES = {"ridge": ml_mod.fit_ridge, "foret": ml_mod.fit_foret,
+              "boosting": ml_mod.fit_boosting}
+
+
+def _cle(nom: str) -> str:
+    """Nom court sans accent ni hyperparamètres : « Forêt(500, prof=8) » → « foret »."""
+    from .strategy import _cle_source
+    return _cle_source(nom)
+
+
+def _valeur(texte: str):
+    """Valeur d'hyperparamètre lue dans le CSV : entier, réel ou texte (ex. « sqrt »)."""
+    for convertir in (int, float):
+        try:
+            return convertir(texte)
+        except (TypeError, ValueError):
+            pass
+    return texte
+
+
+def hyperparametres_retenus(source: str, dossier: Path | str | None = None) -> dict:
+    """Hyperparamètres retenus en D05 pour ``source``, lus dans
+    ``reports/d05/hyperparametres_retenus.csv`` (choisis sur la validation)."""
+    dossier = Path(dossier) if dossier else SORTIE
+    hp = pd.read_csv(dossier / "hyperparametres_retenus.csv", dtype=str)
+    lignes = hp[hp["modele"].map(_cle) == _cle(source)]
+    if lignes.empty:
+        raise KeyError(f"Aucun hyperparamètre retenu pour « {source} » en D05.")
+    return {l["hyperparametre"]: _valeur(l["valeur"]) for _, l in lignes.iterrows()}
+
+
+def geler_modele(source: str, config: dict | None = None, path: Path | str | None = None,
+                 dossier_d05: Path | str | None = None) -> Path:
+    """Sauvegarde le modèle de prévision de ``source`` pour la stratégie et le paper trading.
+
+    1. Ré-ajuste le modèle sur l'APPRENTISSAGE seul, avec les hyperparamètres
+       retenus en D05 et la graine de frozen.yaml (même protocole qu'en D05).
+    2. Vérifie que ses prévisions de validation et de test sont IDENTIQUES à
+       celles de ``reports/d05/previsions_datees_*.csv`` (écart ≤ 1e-12),
+       c'est-à-dire aux prévisions utilisées par le backtest D06 ; sinon,
+       lève une erreur et n'écrit rien.
+    3. Écrit ``models/prevision_<source>.joblib`` : estimateur, scaler de
+       l'apprentissage, colonnes, hyperparamètres, versions des bibliothèques.
+
+    Sources prises en charge : Ridge, Forêt, Boosting (scikit-learn).
+    Retourne le chemin écrit.
+    """
+    import joblib
+    import sklearn
+    from datetime import datetime
+
+    cle = _cle(source)
+    if cle not in _FABRIQUES:
+        raise ValueError(f"Source « {source} » non prise en charge (Ridge, Forêt, Boosting).")
+    cfg = config or features_mod._load_config()
+    dossier_d05 = Path(dossier_d05) if dossier_d05 else SORTIE
+
+    closes = data_mod.load_closes()
+    frame = features_mod.build_frame(closes)
+    donnees = mlf.preparer(frame, mlf.charger_sigma(cfg), cfg)
+    hp = hyperparametres_retenus(source, dossier_d05)
+    if cle != "ridge":
+        hp["seed"] = cfg.get("seed", 42)
+    res = _FABRIQUES[cle](donnees, **hp)
+
+    for fen in ("validation", "test"):
+        csv = pd.read_csv(dossier_d05 / f"previsions_datees_{fen}.csv", index_col="date", parse_dates=True)
+        colonne = [c for c in csv.columns if _cle(c) == cle][0]
+        attendu = csv[colonne]
+        obtenu = res.previsions(pd.DatetimeIndex(attendu.index))
+        ecart = float(np.max(np.abs(obtenu.to_numpy() - attendu.to_numpy())))
+        if not ecart <= TOLERANCE_GEL:
+            raise ValueError(f"{res.nom} ré-ajusté ne redonne pas les prévisions D05 ({fen} : écart {ecart:.2e}).")
+
+    contenu = {
+        "source": source,
+        "nom": res.nom,
+        "famille": res.famille,
+        "hyperparams": res.hyperparams,
+        "estimateur": res.estimateur,
+        "scaler": donnees.scaler.en_dict(),
+        "colonnes": donnees.colonnes,
+        "cible": "rendement log de la séance t (décimal), variables datées t-1 au plus tard",
+        "periode_apprentissage": [str(d) for d in cfg["windows"]["train"]],
+        "versions": {"scikit-learn": sklearn.__version__, "numpy": np.__version__},
+        "date_gel": datetime.now().isoformat(timespec="seconds"),
+    }
+    path = Path(path) if path else MODELES / f"prevision_{cle}.joblib"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(contenu, path, compress=3)
+    return path
+
+
+def charger_modele(source_ou_chemin: str | Path) -> dict:
+    """Recharge un modèle écrit par ``geler_modele`` (sans ré-ajustement).
+
+    Accepte un chemin, ou un nom de source (« Foret » → models/prevision_foret.joblib).
+    Attention : joblib exécute du code au chargement ; ne charger que des
+    fichiers produits par ce dépôt.
+    """
+    import joblib
+
+    chemin = Path(source_ou_chemin)
+    if chemin.suffix != ".joblib":
+        chemin = MODELES / f"prevision_{_cle(str(source_ou_chemin))}.joblib"
+    return joblib.load(chemin)
+
+
+def prevoir(modele: dict, X: pd.DataFrame) -> pd.Series:
+    """Prévisions du modèle gelé pour des variables BRUTES (``ml_features.build_features``).
+
+    Les variables sont normalisées avec le scaler de l'APPRENTISSAGE enregistré
+    dans le modèle, jamais ré-estimé. Retourne le rendement log prévu
+    (décimal), indexé comme ``X`` : la ligne d est la prévision pour la séance d.
+    """
+    s = modele["scaler"]
+    colonnes = s["colonnes"]
+    manquantes = [c for c in colonnes if c not in X.columns]
+    if manquantes:
+        raise KeyError(f"Variables absentes : {manquantes}")
+    Xn = (X[colonnes] - pd.Series(s["moyennes"])[colonnes]) / pd.Series(s["ecarts_types"])[colonnes]
+    yhat = modele["estimateur"].predict(Xn.to_numpy())
+    return pd.Series(yhat, index=X.index, name=modele["nom"])
