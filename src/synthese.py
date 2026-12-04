@@ -163,13 +163,48 @@ def sharpe_test(dossier: str | Path | None = None) -> dict:
     }
 
 
-def _cas_parametres(decorateur: ast.expr) -> int:
-    """Nombre de cas d'un ``@pytest.mark.parametrize(noms, [cas…])`` (1 sinon)."""
-    if (isinstance(decorateur, ast.Call) and isinstance(decorateur.func, ast.Attribute)
-            and decorateur.func.attr == "parametrize" and len(decorateur.args) >= 2
-            and isinstance(decorateur.args[1], (ast.List, ast.Tuple))):
-        return len(decorateur.args[1].elts)
-    return 1
+def _tailles_litterales(arbre: ast.Module) -> dict:
+    """Taille des listes, tuples et dictionnaires littéraux affectés au niveau du module (NOM = …)."""
+    tailles = {}
+    for noeud in arbre.body:
+        if isinstance(noeud, ast.Assign) and len(noeud.targets) == 1 and isinstance(noeud.targets[0], ast.Name):
+            try:
+                valeur = ast.literal_eval(noeud.value)
+            except (ValueError, SyntaxError, TypeError):
+                continue
+            if isinstance(valeur, (list, tuple, dict)):
+                tailles[noeud.targets[0].id] = len(valeur)
+    return tailles
+
+
+def _taille(noeud: ast.expr, tailles: dict) -> int | None:
+    """Nombre d'éléments de [..], (..), NOM, list(NOM), NOM.items() / keys() / values()."""
+    if isinstance(noeud, (ast.List, ast.Tuple)):
+        return len(noeud.elts)
+    if isinstance(noeud, ast.Name):
+        return tailles.get(noeud.id)
+    if isinstance(noeud, ast.Call):
+        if isinstance(noeud.func, ast.Name) and noeud.func.id in ("list", "tuple") and len(noeud.args) == 1:
+            return _taille(noeud.args[0], tailles)
+        if (isinstance(noeud.func, ast.Attribute) and noeud.func.attr in ("items", "keys", "values")
+                and not noeud.args):
+            return _taille(noeud.func.value, tailles)
+    return None
+
+
+def _cas_parametres(decorateur: ast.expr, tailles: dict) -> int:
+    """Nombre de cas d'un ``@pytest.mark.parametrize(noms, valeurs)`` (1 pour un autre décorateur).
+
+    Lève ValueError si les valeurs ne sont pas lisibles statiquement : mieux
+    vaut une erreur visible qu'un compte faux.
+    """
+    if not (isinstance(decorateur, ast.Call) and isinstance(decorateur.func, ast.Attribute)
+            and decorateur.func.attr == "parametrize" and len(decorateur.args) >= 2):
+        return 1
+    n = _taille(decorateur.args[1], tailles)
+    if n is None:
+        raise ValueError(f"Paramétrage illisible statiquement (ligne {decorateur.lineno}).")
+    return n
 
 
 def compter_tests(dossier: str | Path | None = None) -> int:
@@ -177,18 +212,20 @@ def compter_tests(dossier: str | Path | None = None) -> int:
 
     Lecture statique des fichiers tests/test_*.py : chaque fonction
     ``test_*`` de premier niveau compte pour 1, multiplié par le nombre de cas
-    de ses ``@pytest.mark.parametrize`` à liste littérale. Le résultat est
-    vérifié contre ``pytest --collect-only`` par les tests.
+    de ses ``@pytest.mark.parametrize`` (liste littérale, ou nom d'une liste ou
+    d'un dictionnaire littéral du module, éventuellement via list(…) / .items()).
+    Le résultat est vérifié contre ``pytest --collect-only`` par les tests.
     """
     d = Path(dossier) if dossier is not None else TESTS
     total = 0
     for fichier in sorted(d.glob("test_*.py")):
         arbre = ast.parse(fichier.read_text(encoding="utf-8"))
+        tailles = _tailles_litterales(arbre)
         for noeud in arbre.body:
             if isinstance(noeud, ast.FunctionDef) and noeud.name.startswith("test_"):
                 cas = 1
                 for dec in noeud.decorator_list:
-                    cas *= _cas_parametres(dec)
+                    cas *= _cas_parametres(dec, tailles)
                 total += cas
     return total
 
