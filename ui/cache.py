@@ -258,3 +258,88 @@ def _precision_cout(sig: tuple) -> tuple:
 def precision_cout() -> tuple:
     """(``laboratoire.precision_cout()``, ``laboratoire.resume_test()``)."""
     return _precision_cout(_signature_rapports("D03") + _signature_rapports("D05"))
+
+
+# --------------------------------------------------------------------------- Risk Management
+
+@st.cache_data(show_spinner=False)
+def _rendements(sig: tuple) -> pd.Series:
+    return R.rendements_pct(D.load_closes(sig[0][0]))
+
+
+def rendements() -> pd.Series:
+    """Rendements du DIA en % par jour (``risk.rendements_pct``)."""
+    return _rendements(signature_snapshot())
+
+
+@st.cache_data(show_spinner="Risque de la prochaine séance…")
+def _risque_demain(sig_snap: tuple, sig_modele: tuple) -> dict:
+    return R.risk_today(R.rendements_pct(D.load_closes(sig_snap[0][0])), sig_modele[0][0])
+
+
+def risque_demain() -> dict:
+    """``risk.risk_today`` : risque de la séance qui suit la dernière clôture (comme le notebook D04)."""
+    return _risque_demain(signature_snapshot(), _signature("models/risk_params.json"))
+
+
+@st.cache_data(show_spinner=False)
+def _serie_risque(sig_snap: tuple, sig_modele: tuple, debut, fin) -> pd.DataFrame:
+    from src import controle_risque as CR
+    return CR.serie_risque_affichage(_rendements(sig_snap), _risque_serie(sig_snap, sig_modele), debut, fin)
+
+
+def serie_risque(debut=None, fin=None) -> pd.DataFrame:
+    """``controle_risque.serie_risque_affichage`` sur la période demandée."""
+    return _serie_risque(signature_snapshot(), _signature("models/risk_params.json"), debut, fin)
+
+
+# --------------------------------------------------------------------------- Trading Strategy
+
+def _signature_strategie() -> tuple:
+    return (signature_snapshot() + _signature("models/risk_params.json", S.PARAMS_PATH,
+                                              "reports/d03/previsions_datees.csv",
+                                              "reports/d05/previsions_datees_validation.csv",
+                                              "reports/d05/previsions_datees_test.csv"))
+
+
+@st.cache_data(show_spinner="Décisions du jour…")
+def _decisions_du_jour(sig: tuple) -> pd.DataFrame:
+    p = parametres_strategie()
+    return S.decisions_du_jour(p["parametres"], p["source_retenue"], signaux(), ohlc_actif(), risque_serie())
+
+
+def decisions_du_jour() -> pd.DataFrame:
+    """``strategy.decisions_du_jour`` pour toutes les sources (paramètres gelés de chacune)."""
+    return _decisions_du_jour(_signature_strategie())
+
+
+@st.cache_data(show_spinner=False)
+def _decision(source: str, sig: tuple) -> dict:
+    p = parametres_strategie()
+    return S.decision_today(source, p["parametres"][source], signaux(), ohlc_actif(), risque_serie())
+
+
+def decision(source: str | None = None) -> dict:
+    """``strategy.decision_today`` d'une source (défaut : la source retenue)."""
+    return _decision(source or parametres_strategie()["source_retenue"], _signature_strategie())
+
+
+@st.cache_data(show_spinner=False)
+def _historique(source: str, n: int, sig: tuple) -> pd.DataFrame:
+    p = parametres_strategie()
+    return S.historique_decisions(source, p["parametres"][source], signaux(), ohlc_actif(), risque_serie(), n)
+
+
+def historique(source: str, n: int = 20) -> pd.DataFrame:
+    """``strategy.historique_decisions`` : les n dernières décisions d'une source."""
+    return _historique(source, n, _signature_strategie())
+
+
+@st.cache_data(show_spinner=False)
+def _courbes_d06(sig: tuple) -> pd.DataFrame:
+    return pd.read_csv(sig[0][0], parse_dates=["date"])
+
+
+def courbes_d06() -> pd.DataFrame:
+    """reports/d06/courbe_capital.csv (courbes de capital du backtest D06)."""
+    return _courbes_d06(_signature("reports/d06/courbe_capital.csv"))

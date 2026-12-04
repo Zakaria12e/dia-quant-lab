@@ -26,8 +26,10 @@ def texte_valeur(valeur, unite: str = "", decimales: int | None = None) -> str:
     """Valeur lisible suivie de son unité (« 1 495 $ », « 0,72 % par jour »)."""
     if isinstance(valeur, str):
         texte = valeur
+    elif decimales is not None:            # décimales imposées : priment sur la règle de l'unité
+        texte = formater_nombre(valeur, decimales=decimales)
     else:
-        texte = formater_nombre(valeur, _nom_unite(unite), decimales=decimales)
+        texte = formater_nombre(valeur, _nom_unite(unite))
     return f"{texte} {unite}".strip()
 
 

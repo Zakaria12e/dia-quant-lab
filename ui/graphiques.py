@@ -139,3 +139,42 @@ def precision_contre_cout(t: pd.DataFrame, rmse_reference: float) -> go.Figure:
                         x_titre="Coût de calcul total (s, échelle log)", hauteur=460)
     fig.update_layout(hovermode="closest")
     return fig
+
+
+def volatilite_vs_realise(df: pd.DataFrame, fenetres: pd.DataFrame | None = None) -> go.Figure:
+    """σ prévue la veille contre |rendement| réalisé (% par jour), par séance prévue.
+
+    ``df`` : sortie de ``controle_risque.serie_risque_affichage``.
+    """
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=df["date_cible"], y=df["abs_rendement_pct"], name="Mouvement réel |r|",
+                             mode="lines", line=dict(color="#C9D0D6", width=0.9),
+                             hovertemplate="%{y:.2f} %<extra>|r| réalisé</extra>"))
+    fig.add_trace(go.Scatter(x=df["date_cible"], y=df["sigma_pct"], name="Volatilité prévue σ (EGARCH gelé)",
+                             mode="lines", line=dict(color=COULEURS["DIA"], width=1.6),
+                             hovertemplate="%{y:.2f} %<extra>σ prévue la veille</extra>"))
+    if fenetres is not None and len(df):
+        fond_fenetres(fig, fenetres, df["date_cible"].min(), df["date_cible"].max())
+    return _mise_en_page(fig, "Risque prévu la veille contre mouvement réel", "Volatilité (% par jour)",
+                         x_titre="Séance prévue (date cible)")
+
+
+def var_es_violations(df: pd.DataFrame, niveau: int, fenetres: pd.DataFrame | None = None) -> go.Figure:
+    """Rendement réalisé, −VaR et −ES prévues (% par jour) ; violations (r < −VaR) en rouge."""
+    viol = df[df[f"violation{niveau}"] == 1]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=df["date_cible"], y=df["rendement_pct"], name="Rendement réalisé", mode="lines",
+                             line=dict(color=GRIS, width=0.7), hovertemplate="%{y:.2f} %<extra>réalisé</extra>"))
+    fig.add_trace(go.Scatter(x=df["date_cible"], y=-df[f"var{niveau}_pct"], name=f"−VaR {niveau} %", mode="lines",
+                             line=dict(color=COULEURS["DIA"], width=1.3),
+                             hovertemplate="%{y:.2f} %<extra>−VaR</extra>"))
+    fig.add_trace(go.Scatter(x=df["date_cible"], y=-df[f"es{niveau}_pct"], name=f"−ES {niveau} %", mode="lines",
+                             line=dict(color="#8E5EA2", width=1.1, dash="dash"),
+                             hovertemplate="%{y:.2f} %<extra>−ES</extra>"))
+    fig.add_trace(go.Scatter(x=viol["date_cible"], y=viol["rendement_pct"], name=f"Violations ({len(viol)})",
+                             mode="markers", marker=dict(color="#D62728", size=7),
+                             hovertemplate="%{x|%Y-%m-%d} : %{y:.2f} %<extra>violation</extra>"))
+    if fenetres is not None and len(df):
+        fond_fenetres(fig, fenetres, df["date_cible"].min(), df["date_cible"].max())
+    return _mise_en_page(fig, f"VaR et ES à {niveau} % prévues la veille — violations en rouge",
+                         "Rendement (% par jour)", x_titre="Séance prévue (date cible)", hauteur=420)

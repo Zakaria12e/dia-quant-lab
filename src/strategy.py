@@ -571,7 +571,8 @@ def decision_today(source: str | None = None, params: dict | None = None,
              (défaut : capital de frozen.yaml).
 
     Retourne un dict : source, date_decision, date_execution, prevision_pct,
-    sigma_pct, var95_usd, w_cible, w_avant, w_execute, ordre, prix_reference
+    sigma_pct, var95_usd, w_cible, w_avant, w_execute, ordre, sens (« acheter »,
+    « vendre » ou « rien »), rester_liquide (w_execute = 0), prix_reference
     (clôture de t ; l'ouverture de t+1 est encore inconnue), valeur_portefeuille,
     quantite_cible (= w_execute × valeur / prix_reference), motif, parametres.
     """
@@ -598,6 +599,8 @@ def decision_today(source: str | None = None, params: dict | None = None,
     ligne = dec.iloc[-1]
     valeur = float(valeur_portefeuille if valeur_portefeuille is not None else scfg["capital"])
     prix = float(ohlc.loc[_index_dates([t])[0], "close"])
+    ordre = bool(ligne["ordre"])
+    sens = "rien" if not ordre else ("acheter" if ligne["w_execute"] > ligne["w_avant"] else "vendre")
     return {
         "source": source,
         "date_decision": pd.Timestamp(t),
@@ -608,10 +611,74 @@ def decision_today(source: str | None = None, params: dict | None = None,
         "w_cible": float(ligne["w_cible"]),
         "w_avant": float(ligne["w_avant"]),
         "w_execute": float(ligne["w_execute"]),
-        "ordre": bool(ligne["ordre"]),
+        "ordre": ordre,
+        "sens": sens,
+        "rester_liquide": float(ligne["w_execute"]) == 0.0,
         "prix_reference": prix,
         "valeur_portefeuille": valeur,
         "quantite_cible": float(ligne["w_execute"]) * valeur / prix,
         "motif": str(ligne["motif"]),
         "parametres": regle,
     }
+
+
+# ---------------------------------------------------------------------------
+# Vue Trading Strategy (application D07)
+# ---------------------------------------------------------------------------
+
+def regle_ecrite(parametres: dict, config: dict | None = None) -> pd.DataFrame:
+    """La règle en quatre étapes (comme le notebook D06), avec les paramètres GELÉS d'une source.
+
+    Retourne un DataFrame : etape, regle, parametre_gele (texte lisible).
+    """
+    scfg = strategy_config(config)
+    vc = parametres.get("vol_cible_pct")
+    return pd.DataFrame({
+        "etape": ["1. Signal", "2. Sizing par le risque (D04)", "3. Poids cible", "4. Bande de rebalancement"],
+        "regle": [
+            "entrer si prévision > seuil d’entrée ; sortir seulement si prévision < seuil de sortie (hystérésis)",
+            "w ≤ vol cible / σ prévu, puis w ≤ budget VaR 95 % / VaR 95 % prévue ; w toujours dans [0, 1]",
+            "w_cible = signal (0 ou 1) × poids de risque",
+            "pas d’ordre si |w_cible − w_actuel| < bande ; une sortie complète passe toujours",
+        ],
+        "parametre_gele": [
+            f"entrée {_pct(parametres['seuil_entree_pct'])} % · sortie {_pct(parametres['seuil_sortie_pct'])} %",
+            ("vol cible aucune" if vc is None else f"vol cible {_pct(vc)} %")
+            + f" · budget VaR 95 % {_usd(scfg['budget_var95_usd'])}",
+            "—",
+            f"bande {formater_nombre(100 * float(parametres['bande_rebalancement']), decimales=0)} points",
+        ],
+    })
+
+
+def decisions_du_jour(parametres_par_source: dict, source_retenue: str, signaux: pd.DataFrame,
+                      ohlc: pd.DataFrame, risque: pd.DataFrame,
+                      valeur_portefeuille: float | None = None, config: dict | None = None) -> pd.DataFrame:
+    """``decision_today`` pour chaque source, avec ses propres paramètres gelés.
+
+    Retourne un DataFrame, une ligne par source : source, retenue (bool),
+    date_decision, date_execution, prevision_pct, w_cible, w_execute, sens,
+    quantite_cible, motif.
+    """
+    lignes = []
+    for source, params in parametres_par_source.items():
+        d = decision_today(source, params, signaux, ohlc, risque, valeur_portefeuille, config)
+        lignes.append({"source": source, "retenue": source == source_retenue,
+                       **{k: d[k] for k in ("date_decision", "date_execution", "prevision_pct", "w_cible",
+                                            "w_execute", "sens", "quantite_cible", "motif")}})
+    return pd.DataFrame(lignes)
+
+
+def historique_decisions(source: str, parametres: dict, signaux: pd.DataFrame, ohlc: pd.DataFrame,
+                         risque: pd.DataFrame, n: int = 20, config: dict | None = None) -> pd.DataFrame:
+    """Les ``n`` dernières décisions d'une source (``decider`` sur tout l'historique, comme
+    ``decision_today`` : la dernière ligne est la décision du jour).
+
+    Retourne un DataFrame : date_decision, date_execution, prevision_pct,
+    w_cible, w_execute, ordre, motif.
+    """
+    scfg = strategy_config(config)
+    dec = decider(signaux[source], risque, ohlc.index, **{k: parametres[k] for k in PARAMETRES_REGLE},
+                  budget_var95_usd=scfg["budget_var95_usd"])
+    return dec.tail(n).reset_index()[["date_decision", "date_execution", "prevision_pct", "w_cible",
+                                      "w_execute", "ordre", "motif"]]
