@@ -56,9 +56,9 @@ def tableau(df: pd.DataFrame, colonnes: dict | None = None, hauteur: int | None 
 
 def a_retenir(texte: str) -> None:
     """Encadré « À retenir » (chiffres lus dans les sorties de src/)."""
-    st.info(f"**À retenir :** {texte}", icon="💡")
+    st.info(f"**À retenir :** {texte}")
 
 
-def etape_parcours(n: int, texte: str, page: str, icone: str = "➡️") -> None:
+def etape_parcours(n: int, texte: str, page: str) -> None:
     """Étape cliquable du parcours (lien vers la vue)."""
-    st.page_link(page, label=f"{n}. {texte}", icon=icone)
+    st.page_link(page, label=f"{n}. {texte}")

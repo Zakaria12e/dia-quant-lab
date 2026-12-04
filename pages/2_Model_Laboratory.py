@@ -11,7 +11,7 @@ from ui import cache, theme
 from ui import composants as C
 from ui import graphiques as G
 
-theme.page("02 · Model Laboratory", "🧪",
+theme.page("02 · Model Laboratory",
            sous_titre="Cible : rendement log du DIA de la séance suivante. Paramètres estimés sur l'apprentissage "
                       "(2018-2022), choix sur la validation (2023-2024), test (2025-2026) lu une seule fois.")
 

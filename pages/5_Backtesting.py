@@ -12,7 +12,7 @@ from ui import cache, theme
 from ui import composants as C
 from ui import graphiques as G
 
-theme.page("05 · Backtesting", "🔁",
+theme.page("05 · Backtesting",
            sous_titre="Ordres simulés : décision à la clôture t, exécution à l'ouverture t+1, frais 0,05 % + "
                       "glissement 0,05 % par côté, capital fictif de 100 000 $ au départ de chaque fenêtre.")
 

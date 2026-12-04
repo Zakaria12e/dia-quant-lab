@@ -11,7 +11,7 @@ from ui import cache, theme
 from ui import composants as C
 from ui import graphiques as G
 
-theme.page("01 · Market Data", "📈",
+theme.page("01 · Market Data",
            sous_titre="DIA (actif étudié) et SPY (référence du marché) — prix ajustés des dividendes et splits, "
                       "snapshot daté lu sur disque.")
 
@@ -87,7 +87,7 @@ with onglets[3]:
     st.markdown("Télécharge depuis Yahoo Finance un **nouveau snapshot daté** "
                 "(`data/dia_spy_AAAA-MM-JJ.parquet`), puis l'audite aussitôt.")
     st.warning("Les modèles gelés de `models/` ne sont **pas** ré-entraînés automatiquement : un nouveau "
-               "snapshot sert au suivi (paper trading), pas à refaire la sélection.", icon="⚠️")
+               "snapshot sert au suivi (paper trading), pas à refaire la sélection.")
     if theme.mode_demo():
         st.button("Télécharger un nouveau snapshot", disabled=True, key="telecharger_demo")
         st.caption("Désactivé en mode démonstration : aucune requête réseau. "

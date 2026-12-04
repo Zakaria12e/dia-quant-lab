@@ -1,6 +1,6 @@
 """Mise en page commune : configuration de la page, barre latérale, bandeau DEMO.
 
-Chaque page commence par ``page(titre, icone)``, qui appelle dans l'ordre
+Chaque page commence par ``page(titre)``, qui appelle dans l'ordre
 ``configurer_page`` (toujours le premier appel streamlit), ``barre_laterale``
 et ``bandeau_demo``.
 
@@ -23,22 +23,22 @@ import streamlit as st
 from . import cache
 
 PAGES = [
-    ("app.py", "Accueil", "🏠"),
-    ("pages/1_Market_Data.py", "01 · Market Data", "📈"),
-    ("pages/2_Model_Laboratory.py", "02 · Model Laboratory", "🧪"),
-    ("pages/3_Risk_Management.py", "03 · Risk Management", "🛡️"),
-    ("pages/4_Trading_Strategy.py", "04 · Trading Strategy", "🎯"),
-    ("pages/5_Backtesting.py", "05 · Backtesting", "🔁"),
-    ("pages/6_Paper_Trading.py", "06 · Paper Trading", "📝"),
+    ("app.py", "Accueil"),
+    ("pages/1_Market_Data.py", "01 · Market Data"),
+    ("pages/2_Model_Laboratory.py", "02 · Model Laboratory"),
+    ("pages/3_Risk_Management.py", "03 · Risk Management"),
+    ("pages/4_Trading_Strategy.py", "04 · Trading Strategy"),
+    ("pages/5_Backtesting.py", "05 · Backtesting"),
+    ("pages/6_Paper_Trading.py", "06 · Paper Trading"),
 ]
 
 _CLE_MODE = "demo"
 _CLE_INTERRUPTEUR = "_interrupteur_demo"
 
 
-def configurer_page(titre: str, icone: str = "📊") -> None:
+def configurer_page(titre: str) -> None:
     """Configuration de la page (mise en page large). Premier appel streamlit de chaque page."""
-    st.set_page_config(page_title=f"{titre} · Quant Lab B09", page_icon=icone, layout="wide")
+    st.set_page_config(page_title=f"{titre} · Quant Lab B09", layout="wide")
 
 
 def demo_forcee() -> bool:
@@ -71,8 +71,8 @@ def barre_laterale() -> None:
                    else "Mode actuel : **réseau** (téléchargement permis sur Market Data)")
         st.divider()
         st.markdown("**Parcours**")
-        for chemin, libelle, icone in PAGES:
-            st.page_link(chemin, label=libelle, icon=icone)
+        for chemin, libelle in PAGES:
+            st.page_link(chemin, label=libelle)
         st.divider()
         st.caption("Argent fictif : 100 000 $ virtuels, aucun compte réel.")
 
@@ -82,17 +82,17 @@ def bandeau_demo() -> None:
     etat = cache.etat_systeme()
     if mode_demo():
         st.info(f"Mode démonstration — données gelées du {etat['date_snapshot'].isoformat()} "
-                f"(dernière séance : {etat['derniere_seance'].isoformat()})", icon="🧊")
+                f"(dernière séance : {etat['derniere_seance'].isoformat()})")
     else:
         st.warning("Mode réseau — un nouveau snapshot peut être téléchargé depuis Market Data, après "
-                   "confirmation. Les modèles gelés ne sont jamais ré-entraînés automatiquement.", icon="🌐")
+                   "confirmation. Les modèles gelés ne sont jamais ré-entraînés automatiquement.")
 
 
-def page(titre: str, icone: str = "📊", sous_titre: str | None = None) -> None:
+def page(titre: str, sous_titre: str | None = None) -> None:
     """En-tête standard d'une page : configuration, barre latérale, bandeau, titre."""
-    configurer_page(titre, icone)
+    configurer_page(titre)
     barre_laterale()
     bandeau_demo()
-    st.title(f"{icone} {titre}")
+    st.title(titre)
     if sous_titre:
         st.caption(sous_titre)

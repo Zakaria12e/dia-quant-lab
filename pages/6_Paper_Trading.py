@@ -12,7 +12,7 @@ from src import strategy as S
 from ui import cache, theme
 from ui import composants as C
 
-theme.page("06 · Paper Trading", "📝",
+theme.page("06 · Paper Trading",
            sous_titre="Argent fictif — 100 000 $ virtuels, aucun compte de courtage réel. Suivi de la stratégie gelée "
                       "sur des séances réelles NOUVELLES, postérieures à l'entraînement des modèles.")
 
@@ -26,7 +26,7 @@ st.subheader("État du portefeuille fictif")
 if journal is None:
     st.info("**Le paper trading (D08) n'a pas encore démarré** : aucune séance nouvelle n'a encore été suivie, "
             f"aucun journal n'existe dans `{PT.JOURNAL.relative_to(PT.RACINE).as_posix()}`. Le portefeuille fictif "
-            f"part de {C.texte_valeur(cfg['capital'], '$')} en cash.", icon="⏳")
+            f"part de {C.texte_valeur(cfg['capital'], '$')} en cash.")
 else:
     e = PT.etat_portefeuille(journal, cfg["capital"])
     k = st.columns(4)
@@ -55,7 +55,7 @@ with c3:
     C.carte_metrique("Poids cible → quantité cible",
                      f"{C.texte_valeur(100 * d['w_execute'], '%', 0)} → "
                      f"{C.texte_valeur(d['quantite_cible'], decimales=2)} parts")
-st.info(f"**Motif :** {d['motif']}", icon="🧾")
+st.info(f"**Motif :** {d['motif']}")
 if journal is None:
     st.caption("Aperçu seulement : c'est la dernière décision possible avec les prévisions enregistrées de D03/D05. "
                "En D08, chaque nouvelle séance réelle recevra sa prévision, sa décision et, le cas échéant, son "

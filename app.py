@@ -10,7 +10,7 @@ import streamlit as st
 from ui import cache, theme
 from ui import composants as C
 
-theme.page("Quant Lab B09 — DIA", "📊",
+theme.page("Quant Lab B09 — DIA",
            sous_titre="Trading Intelligent · projet intégrateur — Hamza Aghazzaf · Zakaria El Bidali "
                       "— argent fictif, aucun compte réel")
 
@@ -29,9 +29,9 @@ descriptions = [
     "Paper trading : ordres fictifs sur de nouvelles séances.",
 ]
 colonnes = st.columns(6)
-for n, (col, (chemin, libelle, icone), texte) in enumerate(zip(colonnes, theme.PAGES[1:], descriptions), 1):
+for n, (col, (chemin, libelle), texte) in enumerate(zip(colonnes, theme.PAGES[1:], descriptions), 1):
     with col:
-        C.etape_parcours(n, libelle.split("· ")[-1], chemin, icone)
+        C.etape_parcours(n, libelle.split("· ")[-1], chemin)
         st.caption(texte)
 
 # --------------------------------------------------------------------------- synthèse

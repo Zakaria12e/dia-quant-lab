@@ -13,7 +13,7 @@ from ui import cache, theme
 from ui import composants as C
 from ui import graphiques as G
 
-theme.page("03 · Risk Management", "🛡️",
+theme.page("03 · Risk Management",
            sous_titre="Modèle de risque gelé de D04 : EGARCH, paramètres estimés sur 2018-2022 et appliqués sans "
                       "ré-estimation. VaR et ES sont des pertes positives sur une séance.")
 

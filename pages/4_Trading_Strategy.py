@@ -10,7 +10,7 @@ from src import strategy as S
 from ui import cache, theme
 from ui import composants as C
 
-theme.page("04 · Trading Strategy", "🎯",
+theme.page("04 · Trading Strategy",
            sous_titre="Décision après la clôture t, exécution à l'ouverture de la séance suivante t+1. "
                       "Long ou cash, fraction investie entre 0 et 100 % ; rester liquide est toujours légitime.")
 
@@ -34,14 +34,14 @@ d = cache.decision(source)
 execution = d["date_execution"].date().isoformat()
 if d["rester_liquide"]:
     st.success(f"**Rester en liquidités** à l'ouverture du {execution} — option légitime : la règle ne justifie "
-               "aucune position.", icon="💵")
+               "aucune position.")
 elif d["sens"] == "rien":
     st.info(f"**{SENS['rien']}** à l'ouverture du {execution} : {C.texte_valeur(100 * d['w_execute'], '%', 0)} "
-            "du portefeuille reste investi.", icon="⏸️")
+            "du portefeuille reste investi.")
 else:
     st.warning(f"**{SENS[d['sens']]}** à l'ouverture du {execution} : passer de "
                f"{C.texte_valeur(100 * d['w_avant'], '%', 0)} à {C.texte_valeur(100 * d['w_execute'], '%', 0)} "
-               "investi.", icon="📣")
+               "investi.")
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
@@ -60,7 +60,7 @@ with c4:
                      aide=f"Poids exécuté : {C.texte_valeur(100 * d['w_execute'], '%', 0)} (après la bande). "
                           f"Quantité = poids exécuté × {C.texte_valeur(d['valeur_portefeuille'], '$')} / clôture de t "
                           f"({C.texte_valeur(d['prix_reference'], '$', 2)}) ; l'ouverture de t+1 est encore inconnue.")
-st.info(f"**Motif :** {d['motif']}", icon="🧾")
+st.info(f"**Motif :** {d['motif']}")
 st.caption(f"La dernière prévision enregistrée (D03, D05) vise la séance du {execution} : c'est la dernière décision "
            "possible avec ces rapports. Le paper trading (D08) produira la décision des nouvelles séances.")
 
