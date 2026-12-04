@@ -430,6 +430,8 @@ serie = risk_series(r, modele)         # DataFrame indexé par date_cible : back
 
 ## 12. Reproduire D05
 
+Testé avec Python 3.14.0.
+
 ### Commandes
 
 ```bash
@@ -438,7 +440,7 @@ python -m pip install -r requirements.txt      # ajoute scikit-learn
 # PyTorch s'installe SEPAREMENT, en version CPU. La roue par defaut de PyPI
 # est une version CUDA de ~2 Go dont les DLL echouent sur une machine sans
 # GPU NVIDIA (Windows : OSError WinError 1114 sur c10.dll).
-python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 
 python -m pytest tests/test_ml.py -q           # attendu : 28 passed
 # sans PyTorch : 25 passed, 3 skipped
