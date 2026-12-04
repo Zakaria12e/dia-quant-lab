@@ -139,34 +139,36 @@ C'est la seule preuve à l'abri du futur, puisque le futur n'était pas encore a
 
 ## 7. L'application
 
-Deux services : un backend Python qui porte tout le travail scientifique, et un frontend qui l'expose.
+Une application **Streamlit**, en Python, qui appelle directement le code scientifique de `src/`. Elle porte les six espaces obligatoires du cahier, dans l'ordre du parcours : Market Data, Model Laboratory, Risk Management, Trading Strategy, Backtesting et Paper Trading.
 
 ```mermaid
 flowchart LR
-    U["Utilisateur"] --> F["Frontend<br/>Next.js — 6 vues"]
-    F -->|REST / OpenAPI| B["Backend<br/>Python · FastAPI"]
-    B --> DB[("SQLite<br/>jobs · journal · portefeuille")]
-    B --> S[("Snapshots Parquet datés")]
-    B -->|yfinance| M["Marché — DIA, SPY"]
+    U["Utilisateur<br/>navigateur"] --> A["Application Streamlit<br/>app.py · pages/ (6 vues) · ui/"]
+    A -->|appels de fonctions| S["src/<br/>données · modèles · risque · stratégie · backtest"]
+    S --> D[("data/<br/>snapshot Parquet daté")]
+    S --> M[("models/<br/>modèles gelés")]
+    S --> R[("reports/<br/>rapports des livrables")]
+    S -.->|mode réseau seulement,<br/>après confirmation| Y["Yahoo Finance<br/>DIA, SPY"]
 ```
 
-Le **frontend** en Next.js et TypeScript porte les six espaces obligatoires : Market Data, Model Laboratory, Risk Management, Trading Strategy, Backtesting et Paper Trading. Les graphiques sont en Plotly.js, et le client TypeScript est généré depuis le schéma OpenAPI du backend — le contrat est donc vérifié à la compilation plutôt qu'à l'exécution.
-
-Le **backend** en Python avec FastAPI porte les données, les features, les modèles, le risque, la règle de décision, le moteur de backtest, le paper trading, le journal des ordres et l'état du portefeuille. Il n'y a qu'un seul langage côté serveur, et donc un seul endroit où chercher un bug.
+- `app.py` : l'accueil — la question B09, le parcours en six étapes, quatre chiffres de synthèse et l'état du système.
+- `pages/` : les six vues, une par fichier, numérotées dans l'ordre du parcours.
+- `ui/` : la seule partie qui importe Streamlit — thème et barre latérale commune (`theme.py`), composants d'affichage (`composants.py`), graphiques Plotly (`graphiques.py`), lectures mises en cache (`cache.py`).
+- `src/` : tout le calcul, partagé avec les notebooks.
 
 ### Un invariant que nous nous imposons
 
-`src/` n'importe jamais FastAPI, et `api/` ne contient aucun calcul : un routeur valide, appelle `src/`, sérialise. La conséquence est que nos notebooks, notre API et notre mode démonstration consomment exactement le même code. Il n'existe pas trois implémentations du même modèle susceptibles de donner trois résultats — c'est ce qui rend un chiffre du rapport recalculable.
+`src/` n'importe jamais Streamlit, et ni `pages/` ni `ui/` ne contiennent de calcul : une vue lit, appelle `src/`, affiche. Nos notebooks et notre application consomment donc exactement le même code, et les modèles gelés de `models/` ne sont jamais ré-estimés à l'affichage. Un chiffre de l'application est le chiffre du notebook correspondant — `tests/test_app.py` le vérifie pour le risque de la prochaine séance, la décision du jour et le Sharpe de test.
 
-### L'entraînement asynchrone
+### Le ré-entraînement à la demande
 
-`POST /models/train` renvoie immédiatement un identifiant de job ; l'entraînement s'exécute en tâche de fond et le frontend interroge son état. Nous l'avons conçu ainsi pour une raison technique : l'ajustement d'un GARCH ou d'un MLP dépasse le délai d'une requête HTTP synchrone.
+Dans le Model Laboratory, « Relancer l'entraînement » rejoue les chaînes de D03 et de D05 avec les fenêtres gelées et la graine de `configs/frozen.yaml`, chronomètre la durée, puis compare chaque métrique aux rapports enregistrés. Notre axe « coût de calcul » reste ainsi mesuré à l'exécution, et la reproductibilité se vérifie en un clic.
 
-L'effet secondaire est exactement ce dont notre variante avait besoin. Chaque enregistrement de job porte les durées d'entraînement et d'inférence : notre axe « coût de calcul » est produit par l'architecture elle-même, à chaque exécution, et non par une mesure ajoutée après coup au moment de rédiger le rapport.
+### Le mode démonstration
 
-### Le mode DEMO
+`DEMO_MODE=1`, ou l'interrupteur de la barre latérale (activé par défaut), interdit toute requête réseau : l'application ne lit que le snapshot daté de `data/` et les modèles gelés de `models/`, et un bandeau le rappelle en haut de chaque page. Elle démarre et fonctionne entièrement sans Internet. Elle n'écoute que sur la machine locale (`localhost`) et n'envoie aucune statistique d'usage.
 
-`DEMO_MODE=1` fait lire le snapshot gelé au lieu du réseau, et `backend/app_demo.py` offre un point d'entrée Streamlit mono-processus. L'application reste donc démontrable sans réseau, et même si le frontend ne démarre pas sur la machine de l'évaluateur.
+Hors démonstration, la seule action réseau est le téléchargement d'un nouveau snapshot daté depuis Market Data, après confirmation. Un snapshot existant n'est jamais écrasé, et les modèles gelés ne sont pas ré-entraînés automatiquement.
 
 ---
 
@@ -191,8 +193,8 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 82 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 18 D06)
-# Sans PyTorch : 79 passent et les 3 tests du MLP de D05 sont ignorés
+# Attendu : 127 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07)
+# Sans PyTorch : 124 passent et les 3 tests du MLP de D05 sont ignorés
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -232,7 +234,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07)
 
 ### D02 — Données et audit
 
@@ -335,6 +337,23 @@ reports/
 | Modèle de prévision de la stratégie retenue, gelé (redonne exactement les prévisions de D05, sans fuite) | `src/ml_pipeline.py` : `geler_modele()`, `charger_modele()`, `prevoir()` → `models/prevision_foret.joblib` ; `tests/test_modele_gele.py` |
 | Notebook exécuté avec sorties | `notebooks/06_strategie_backtest.ipynb` |
 
+### D07 — Application Web (Streamlit)
+
+| Exigence du cahier | Fichier(s) livré(s) |
+|:---|:---|
+| Code Streamlit | `app.py`, `pages/`, `ui/`, `.streamlit/config.toml` ; lancement : `python -m streamlit run app.py` (§15) |
+| 01 Market Data : sélection et période, mise à jour contrôlée, prix / volume / rendements, qualité, provenance | `pages/1_Market_Data.py` ; `src/marche.py` ; `src/quality.py` : `audit()` ; `src/data.py` : `download_snapshot()` (n'écrase jamais un snapshot) |
+| 02 Model Laboratory : baselines, économétrie, ML et DL ; prévisions datées et résidus ; ré-entraînement comparé aux rapports | `pages/2_Model_Laboratory.py` ; `src/laboratoire.py` : `previsions_modele()`, `executer_d03()`, `executer_d05()`, `comparer_aux_rapports()` |
+| 03 Risk Management : volatilité conditionnelle, VaR, Expected Shortfall, contraintes de position et exposition | `pages/3_Risk_Management.py` ; `src/controle_risque.py` ; `src/risk.py` : `risk_today()`, `risk_series()` |
+| 04 Trading Strategy : règle explicite, signal daté, motif, quantité cible, rester liquide | `pages/4_Trading_Strategy.py` ; `src/strategy.py` : `decision_today()`, `regle_ecrite()`, `decisions_du_jour()`, `historique_decisions()` |
+| 05 Backtesting : courbe de capital, opérations, frais, drawdown, statistiques nettes, buy-and-hold ; expérience B09 | `pages/5_Backtesting.py` ; `src/backtest.py` : `executer_backtest()`, `resume_b09()` |
+| 06 Paper Trading : ordres fictifs sur nouvelles séances, journal exportable, état du portefeuille | `pages/6_Paper_Trading.py` ; `src/paper_trading.py` (lit le journal écrit par D08, n'invente aucune séance) |
+| Affichage des modèles et des résultats | accueil `app.py` et `src/synthese.py` ; vues 02 à 05, chiffres relus dans `models/` et `reports/` |
+| Mode démonstration | `ui/theme.py` : `DEMO_MODE=1` ou interrupteur, bandeau sur chaque page ; `.streamlit/config.toml` : écoute locale, aucune statistique d'usage |
+| Parcours complet reproductible | §16 « Parcours de démonstration (5 minutes) » |
+| Aucun calcul hors de `src/`, mêmes chiffres que les notebooks, aucune requête réseau en démonstration | `tests/test_app.py` (15 tests, `streamlit.testing.v1.AppTest`) |
+| Tests des fonctions ajoutées à `src/` pour l'application | `tests/test_synthese.py`, `tests/test_marche_labo.py`, `tests/test_risque_strategie_app.py`, `tests/test_backtest_paper_app.py` |
+
 ### Paramètres gelés (configs/frozen.yaml)
 
 | Paramètre | Valeur |
@@ -379,7 +398,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 82 passed (sans PyTorch : 79 passed, 3 skipped)
+python -m pytest -q                            # attendu : 127 passed (sans PyTorch : 124 passed, 3 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -515,7 +534,7 @@ reports/d05/
 ```bash
 python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
 python -m pytest tests/test_strategy_backtest.py tests/test_modele_gele.py -q   # attendu : 18 passed
-python -m pytest -q                            # attendu : 82 passed (sans PyTorch : 79 passed, 3 skipped)
+python -m pytest -q                            # attendu : 127 passed (sans PyTorch : 124 passed, 3 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
 # Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
 ```
@@ -581,13 +600,59 @@ métriques nettes ; le budget de VaR vaut `S.strategy_config()["budget_var95_usd
 
 ---
 
-## 15. Qui fait quoi
+## 15. Lancer l'application
+
+Testé avec Python 3.14.0, sous Windows. Aucune clé ni aucun compte n'est nécessaire.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate                          # PowerShell : .venv\Scripts\Activate.ps1 ; Linux / macOS : source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0   # facultatif : MLP de D05
+
+python -m streamlit run app.py                  # ouvre http://localhost:8501
+```
+
+En mode démonstration forcé (aucune requête réseau, interrupteur grisé) :
+
+```bash
+DEMO_MODE=1 python -m streamlit run app.py      # bash
+```
+
+```powershell
+$env:DEMO_MODE="1"; python -m streamlit run app.py   # PowerShell
+```
+
+Sans `DEMO_MODE`, l'application démarre quand même en démonstration ; l'interrupteur de la barre latérale permet de passer en mode réseau pour télécharger un nouveau snapshot. Nous écrivons `python -m streamlit` plutôt que `streamlit` seul, parce que le dossier des scripts Python n'est pas toujours dans le `PATH` sous Windows.
+
+Vérifier l'application sans navigateur :
+
+```bash
+python -m pytest tests/test_app.py -q          # attendu : 15 passed
+```
+
+---
+
+## 16. Parcours de démonstration (5 minutes)
+
+Lancer l'application en démonstration (`$env:DEMO_MODE="1"; python -m streamlit run app.py`). L'accueil s'ouvre : bandeau « Mode démonstration — données gelées du 2026-11-19 », la question B09, le parcours en six étapes et quatre chiffres — R²_oos de test de la Forêt −0,04 %, VaR 95 % de 1 495 $ pour la séance du 2026-11-02, Sharpe net de test 0,168 contre 0,896 pour le buy-and-hold, 127 tests. Les six vues s'ouvrent par la barre latérale ou par les étapes de l'accueil.
+
+1. **01 · Market Data.** Choisir « DIA et SPY », puis « Base 100 » : les fenêtres d'apprentissage, de validation et de test apparaissent en fond. Onglet **Qualité** : 3 contrôles sur 36 signalent des anomalies, et les 12 séances extrêmes tombent en 2020 (mars, avril, juin) et en avril 2025. Onglet **Mise à jour** : le bouton de téléchargement est grisé en démonstration.
+2. **02 · Model Laboratory.** Lire l'encadré « À retenir » : aucun des 11 modèles ne bat la moyenne historique de façon significative sur le test. Onglet D05, fenêtre « Test », modèle « Forêt » : au survol du graphique, la date de la prévision et la séance prévue. Cliquer « Relancer l'entraînement D03 » (une vingtaine de secondes) : l'application annonce des chiffres identiques aux rapports enregistrés.
+3. **03 · Risk Management.** Les quatre cartes de la séance du 2026-11-02 : σ 0,89 % par jour, VaR 95 % de 1 495 $, ES 95 % de 2 116 $. Passer la VaR à 99 % : violations en rouge. Plus bas, le poids maximal autorisé (100 %, la VaR restant sous le budget de 2 000 $) et le tableau de vérification de D04.
+4. **04 · Trading Strategy.** La règle en quatre étapes avec les paramètres gelés de la Forêt. Signal du jour : décision le 2026-10-28, exécution le 2026-10-29, prévision 0,008 %, aucun ordre, position maintenue à 100 %, avec le motif complet. Changer de source pour comparer les décisions.
+5. **05 · Backtesting.** Cliquer « Lancer le backtest » (Forêt, test, coûts ×1) : Sharpe net 0,168 contre 0,896 pour le buy-and-hold, 8 672 $ de frais et de glissement en 137 trades. Passer les coûts à ×2 et relancer : Sharpe −0,187. Télécharger le journal en CSV. Onglet **Expérience B09** : Sharpe net contre turnover, une étiquette par source.
+6. **06 · Paper Trading.** Le message « Le paper trading (D08) n'a pas encore démarré » et l'aperçu de l'ordre fictif de la prochaine séance, en argent fictif. Aucune séance n'est inventée : le journal apparaîtra avec D08.
+
+---
+
+## 17. Qui fait quoi
 
 **Hamza Aghazzaf — données, économétrie et risque.** Collecte, audit qualité et snapshots de DIA et SPY (D02). ARIMA, SARIMA et SARIMAX avec SPY retardé (D03). Test ARCH-LM, GARCH(1,1), volatilité prévue, VaR et Expected Shortfall (D04). Vues Market Data et Risk Management.
 
 **Zakaria El Bidali — apprentissage, moteur et simulation.** Ridge ou régression logistique, Random Forest ou gradient boosting, MLP PyTorch (D05). Instrumentation du coût de calcul, mesure centrale de notre variante. Moteur de décision et de backtest (D06). Paper trading et journal exportable (D08). Vues Model Lab, Strategy, Backtesting et Paper Trading.
 
-**Ensemble.** Cadrage et architecture du dépôt (D01). Contrat OpenAPI entre le backend et le frontend, et assemblage de l'application (D07). Tests, seeds et reproductibilité (D09). Rapport et soutenance (D10).
+**Ensemble.** Cadrage et architecture du dépôt (D01). Application Streamlit et assemblage du parcours (D07). Tests, seeds et reproductibilité (D09). Rapport et soutenance (D10).
 
 Chacun de nous doit pouvoir expliquer les modèles, le backtest et la chaîne de décision complète — y compris la partie dont il n'est pas responsable.
 
