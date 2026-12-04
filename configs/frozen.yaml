@@ -47,3 +47,20 @@ ml:                              # livrable D05 — variables et protocole
   # Les grilles d'hyperparamètres sont dans src/models/ml.py et deep.py :
   # GRILLE_RIDGE, GRILLE_FORET, GRILLE_BOOSTING, GRILLE_MLP.
   # Elles ne sont évaluées que sur la VALIDATION (critère d'acceptation).
+
+strategy:                        # livrable D06 — règle de décision et backtest
+  capital: 100000
+  frais_pct: 0.05                # % du montant échangé, par côté
+  glissement_pct: 0.05           # % défavorable sur le prix d'exécution, par côté
+  multiplicateur_couts_sensibilite: 2
+  taux_sans_risque_annuel: 0.0   # hypothèse écrite pour le Sharpe (cash non rémunéré)
+  fractions_actions: true        # hypothèse : quantités fractionnaires autorisées
+  sources_signal: [historical_mean, SARIMAX, Ridge, Foret, Boosting, MLP]
+  grille:                        # évaluée sur la VALIDATION uniquement
+    seuil_entree_pct: [0.00, 0.02, 0.05]    # entrer si prévision > seuil
+    seuil_sortie_pct: [-0.05, -0.02, 0.00]  # sortir si prévision < seuil (≤ seuil_entree : hystérésis)
+    vol_cible_pct: [null, 1.0]              # null = pas de ciblage de volatilité
+    bande_rebalancement: [0.0, 0.10, 0.25]  # ne pas trader si |w_cible − w_actuel| < bande
+  budget_var95_usd: 2000         # plafond : w ≤ budget / VaR95_usd(D04)
+  regle_choix: sharpe_net_validation         # règle fixée AVANT de voir le test
+  moyenne_mobile: {courte: 20, longue: 100}  # règle transparente du cahier
