@@ -64,7 +64,7 @@ def test_scaler_gele_vient_de_l_apprentissage(modele):
     assert modele["colonnes"] == donnees.colonnes
     for k in ("moyennes", "ecarts_types"):
         np.testing.assert_allclose(pd.Series(modele["scaler"][k]).to_numpy(),
-                                   pd.Series(attendu[k]).to_numpy(), rtol=0, atol=0)
+                                   pd.Series(attendu[k]).to_numpy(), rtol=1e-12, atol=1e-15)
 
 
 def test_prevision_sans_fuite(modele):

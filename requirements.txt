@@ -1,26 +1,39 @@
-pandas>=2.0
-numpy>=1.24
-scipy>=1.10
-statsmodels>=0.14
-arch>=7.0
-yfinance>=0.2.40
-pyarrow>=14.0
-pyyaml>=6.0
-matplotlib>=3.7
-plotly>=5.18
-jupyter>=1.0
-nbformat>=5.9
-nbconvert>=7.0
-pytest>=7.4
-pandas-market-calendars>=4.3
+# Versions EXACTES qui ont produit les résultats du dépôt (Python 3.14.0, Windows).
+# Les chiffres des notebooks, des rapports et des modèles gelés de models/ ont été
+# obtenus avec ces versions ; une autre version peut donner des écarts d'arrondi.
+# models/prevision_foret.joblib a été sauvegardé avec scikit-learn 1.8.0 et
+# numpy 2.4.2 : un autre scikit-learn peut refuser de le recharger.
 
-# --- D05 : machine learning et deep learning ---
-scikit-learn>=1.4
+# --- Données, économétrie, risque (D02-D04) ---
+numpy==2.4.2
+pandas==3.0.1
+scipy==1.17.0
+statsmodels==0.15.0
+arch==9.0.0
+yfinance==1.8.0
+pyarrow==26.0.1
+pyyaml==6.0.3
+pandas-market-calendars==5.6.1
+
+# --- Graphiques et notebooks ---
+matplotlib==3.10.8
+plotly==7.1.0
+jupyter==1.1.1
+ipykernel==7.4.0
+nbformat==5.11.1
+nbconvert==7.17.2
+
+# --- Tests ---
+pytest==9.2.0
+
+# --- D05 : machine learning et deep learning ; D06 : modèle gelé ---
+scikit-learn==1.8.0
+joblib==1.5.3
 
 # PyTorch : NE PAS installer depuis PyPI. La roue par defaut est une version
 # CUDA de ~2 Go dont les DLL echouent a s'initialiser sur une machine sans
 # GPU NVIDIA (Windows : OSError WinError 1114 sur c10.dll).
-# Installer la version CPU, a part, APRES ce fichier :
-#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+# Installer la version CPU figee, a part, APRES ce fichier :
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 # D05 reste executable sans PyTorch : les tests du MLP sont ignores et
 # ml_pipeline.executer(avec_mlp=False) produit les comparatifs sans lui.
