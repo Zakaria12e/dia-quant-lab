@@ -549,3 +549,77 @@ def tableau_efficience_b09(resultats: pd.DataFrame, config: dict | None = None,
         })
     return pd.DataFrame(lignes)
 
+
+
+# ---------------------------------------------------------------------------
+# Tableaux et séries pour l'affichage (notebook D06, application D07)
+# ---------------------------------------------------------------------------
+
+def serie_drawdown(courbe: pd.DataFrame) -> pd.Series:
+    """Drawdown de chaque séance, en % (≤ 0) : baisse depuis le plus haut atteint,
+    capital initial compris."""
+    capital = float(courbe.attrs.get("capital", courbe["valeur"].iloc[0]))
+    v = courbe["valeur"]
+    sommet = np.maximum.accumulate(np.r_[capital, v.to_numpy(float)])[1:]
+    return pd.Series(100 * (v.to_numpy(float) / sommet - 1), index=courbe.index, name="drawdown_pct")
+
+
+def tableau_sensibilite(resultats: pd.DataFrame, fenetre: str = "test",
+                        strategies: list[str] | None = None) -> pd.DataFrame:
+    """Sharpe, rendement annualisé net et coûts, aux coûts ×1 et ×k, une ligne par stratégie.
+
+    Colonnes : strategie, puis {sharpe, rendement_annuel_pct, couts_usd}_x{m}
+    pour chaque multiplicateur présent dans ``resultats`` (sortie de ``evaluer``).
+    """
+    r = resultats[resultats["fenetre"] == fenetre]
+    if strategies is not None:
+        r = r[r["strategie"].isin(strategies)]
+    t = r.pivot_table(index="strategie", columns="couts_x", sort=False,
+                      values=["sharpe", "rendement_annuel_pct", "couts_usd"])
+    t.columns = [f"{m}_x{int(x)}" for m, x in t.columns]
+    ordre = [f"{m}_x{int(x)}" for m in ("sharpe", "rendement_annuel_pct", "couts_usd")
+             for x in sorted(r["couts_x"].unique())]
+    return t[ordre].reset_index()
+
+
+def tableau_courbes(simulations: dict, strategies: list[str], couts_x: float = 1) -> pd.DataFrame:
+    """Courbes de capital au format long (date, fenetre, strategie, cash,
+    quantite, valeur, w, rendement) pour les stratégies demandées."""
+    morceaux = []
+    for (nom, fenetre, m), sim in simulations.items():
+        if nom in strategies and m == couts_x:
+            c = sim["courbe"].reset_index()
+            c.insert(1, "fenetre", fenetre)
+            c.insert(2, "strategie", nom)
+            morceaux.append(c)
+    return pd.concat(morceaux, ignore_index=True)
+
+
+def decomposition_nuit(ohlc: pd.DataFrame, debut, fin) -> dict:
+    """Décomposition DESCRIPTIVE du rendement de l'actif : nuit + séance.
+
+    r_clôture→clôture(t) = r_nuit(t) + r_séance(t), en log × 100 (% par jour),
+    avec r_nuit(t) = ln(O_t / C_{t−1}) et r_séance(t) = ln(C_t / O_t).
+    Une stratégie qui entre et sort à l'ouverture ne capte pas la nuit qui
+    précède son entrée, alors que la cible des modèles (D03, D05) est le
+    rendement clôture→clôture. Mesure descriptive sur l'actif, sans aucun
+    paramètre ajusté.
+
+    Retourne un dict : seances, rendement_cc_cumule_pct, rendement_nuit_cumule_pct,
+    rendement_seance_cumule_pct (sommes de rendements log, en %),
+    part_variance_nuit_pct = 100 × Var(r_nuit) / Var(r_cc).
+    """
+    px = ohlc.copy()
+    px.index = strat._index_dates(px.index)
+    c, o = px["close"], px["open"]
+    r_cc = 100 * np.log(c / c.shift(1))
+    r_nuit = 100 * np.log(o / c.shift(1))
+    r_seance = 100 * np.log(c / o)
+    m = (px.index >= pd.Timestamp(debut)) & (px.index <= pd.Timestamp(fin))
+    return {
+        "seances": int(m.sum()),
+        "rendement_cc_cumule_pct": float(r_cc[m].sum()),
+        "rendement_nuit_cumule_pct": float(r_nuit[m].sum()),
+        "rendement_seance_cumule_pct": float(r_seance[m].sum()),
+        "part_variance_nuit_pct": float(100 * r_nuit[m].var() / r_cc[m].var()),
+    }

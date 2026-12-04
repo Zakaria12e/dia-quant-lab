@@ -1,0 +1,44 @@
+{
+  "source_retenue": "Foret",
+  "regle_choix": "sharpe_net_validation",
+  "parametres": {
+    "historical_mean": {
+      "seuil_entree_pct": 0.0,
+      "seuil_sortie_pct": -0.05,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.25
+    },
+    "SARIMAX": {
+      "seuil_entree_pct": 0.05,
+      "seuil_sortie_pct": -0.05,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.1
+    },
+    "Ridge": {
+      "seuil_entree_pct": 0.02,
+      "seuil_sortie_pct": -0.05,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.1
+    },
+    "Foret": {
+      "seuil_entree_pct": 0.0,
+      "seuil_sortie_pct": -0.05,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.0
+    },
+    "Boosting": {
+      "seuil_entree_pct": 0.02,
+      "seuil_sortie_pct": 0.0,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.0
+    },
+    "MLP": {
+      "seuil_entree_pct": 0.05,
+      "seuil_sortie_pct": -0.05,
+      "vol_cible_pct": null,
+      "bande_rebalancement": 0.25
+    }
+  },
+  "budget_var95_usd": 2000,
+  "date_gel": "2026-12-04T19:07:14"
+}
