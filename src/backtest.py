@@ -623,3 +623,72 @@ def decomposition_nuit(ohlc: pd.DataFrame, debut, fin) -> dict:
         "rendement_seance_cumule_pct": float(r_seance[m].sum()),
         "part_variance_nuit_pct": float(100 * r_nuit[m].var() / r_cc[m].var()),
     }
+
+
+# ---------------------------------------------------------------------------
+# Vue Backtesting (application D07)
+# ---------------------------------------------------------------------------
+
+def executer_backtest(source: str, parametres: dict, fenetre: str, couts_multiplicateur: float = 1,
+                      signaux: pd.DataFrame | None = None, ohlc: pd.DataFrame | None = None,
+                      risque: pd.DataFrame | None = None, config: dict | None = None) -> dict:
+    """Backtest d'une source avec ses paramètres GELÉS, contre buy-and-hold et cash.
+
+    Mêmes fonctions et mêmes séances que ``evaluer`` (notebook D06) : les
+    métriques sont donc identiques à reports/d06/resultats_nets.csv.
+
+    Retourne un dict : source, fenetre, couts_x, debut, fin, strategie
+    (decisions, courbe, journal, metriques), references ({nom: courbe, journal,
+    metriques} pour le buy-and-hold et le cash), tableau (une ligne par
+    stratégie, toutes les métriques), drawdowns ({nom: Series en %}).
+    """
+    from . import risk as risk_mod
+    from . import data as data_mod
+    if signaux is None:
+        signaux = strat.charger_signaux(config=config)
+    if ohlc is None:
+        ohlc = strat.charger_ohlc()
+    if risque is None:
+        risque = risk_mod.risk_series(risk_mod.rendements_pct(data_mod.load_closes()))
+    debut, fin = periode(fenetre, signaux, config)
+    res = simuler_source(signaux[source], ohlc, risque, parametres, fenetre, config, couts_multiplicateur)
+    refs = strategies_reference(ohlc, (debut, fin), config, couts_multiplicateur)
+    for r in refs.values():
+        r["metriques"] = metriques(r["courbe"], r["journal"], config)
+    lignes = [{"strategie": source, **res["metriques"]}]
+    lignes += [{"strategie": nom, **r["metriques"]} for nom, r in refs.items()]
+    return {
+        "source": source, "fenetre": fenetre, "couts_x": couts_multiplicateur, "debut": debut, "fin": fin,
+        "strategie": res, "references": refs, "tableau": pd.DataFrame(lignes),
+        "drawdowns": {source: serie_drawdown(res["courbe"]),
+                      NOM_BUY_AND_HOLD: serie_drawdown(refs[NOM_BUY_AND_HOLD]["courbe"])},
+    }
+
+
+def resume_b09(efficience: pd.DataFrame, resultats: pd.DataFrame) -> dict:
+    """Synthèse de l'expérience B09 (test, coûts de référence) pour l'encadré « À retenir ».
+
+    ``efficience`` : reports/d06/efficience_b09.csv ; ``resultats`` : resultats_nets.csv.
+    Retourne un dict : meilleure (source au plus haut Sharpe net), sharpe_meilleure,
+    sharpe_buy_and_hold, n_sous_buy_and_hold, plus_forte_rotation (source au plus
+    grand turnover), turnover_max, couts_max_usd, sharpe_rotation_max,
+    r2_oos_max_pct (meilleur R²_oos de test, en %), source_r2_max.
+    """
+    bh = resultats[(resultats["strategie"] == NOM_BUY_AND_HOLD) & (resultats["fenetre"] == "test")
+                   & (resultats["couts_x"] == 1)]["sharpe"].iloc[0]
+    m = efficience.loc[efficience["sharpe"].idxmax()]
+    rot = efficience.loc[efficience["turnover"].idxmax()]
+    r2 = efficience.loc[efficience["r2_oos"].idxmax()]
+    return {
+        "meilleure": m["source"], "sharpe_meilleure": float(m["sharpe"]), "sharpe_buy_and_hold": float(bh),
+        "n_sous_buy_and_hold": int((efficience["sharpe"] < bh).sum()), "n_sources": int(len(efficience)),
+        "plus_forte_rotation": rot["source"], "turnover_max": float(rot["turnover"]),
+        "couts_max_usd": float(rot["couts_usd"]), "sharpe_rotation_max": float(rot["sharpe"]),
+        "r2_oos_max_pct": 100 * float(r2["r2_oos"]), "source_r2_max": r2["source"],
+    }
+
+
+def efficience_affichage(efficience: pd.DataFrame) -> pd.DataFrame:
+    """Tableau d'efficience B09 dans les unités d'affichage : R²_oos en % (``r2_oos_pct``) et
+    RMSE de test en % par jour (``rmse``). Mêmes valeurs, seules les unités changent."""
+    return efficience.assign(rmse=efficience["rmse_pct"], r2_oos_pct=100 * efficience["r2_oos"])

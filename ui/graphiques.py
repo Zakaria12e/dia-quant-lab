@@ -178,3 +178,44 @@ def var_es_violations(df: pd.DataFrame, niveau: int, fenetres: pd.DataFrame | No
         fond_fenetres(fig, fenetres, df["date_cible"].min(), df["date_cible"].max())
     return _mise_en_page(fig, f"VaR et ES à {niveau} % prévues la veille — violations en rouge",
                          "Rendement (% par jour)", x_titre="Séance prévue (date cible)", hauteur=420)
+
+
+def courbes_capital(courbes: dict, titre: str) -> go.Figure:
+    """Valeur du portefeuille en USD, une ligne par stratégie ({nom: courbe de ``backtest.simuler``})."""
+    styles = [dict(color=COULEURS["DIA"], width=1.7), dict(color=COULEURS["SPY"], width=1.3),
+              dict(color=GRIS, width=1.1, dash="dash")]
+    fig = go.Figure()
+    for k, (nom, c) in enumerate(courbes.items()):
+        fig.add_trace(go.Scatter(x=c.index, y=c["valeur"], name=nom, mode="lines", line=styles[k % 3],
+                                 hovertemplate="%{y:,.0f} $<extra>" + nom + "</extra>"))
+    return _mise_en_page(fig, titre, "Valeur du portefeuille (USD, nette de coûts)",
+                         x_titre="Séance (valorisation à la clôture)", hauteur=420)
+
+
+def drawdowns(series: dict, titre: str) -> go.Figure:
+    """Drawdown en % ({nom: Series de ``backtest.serie_drawdown``})."""
+    couleurs = [COULEURS["DIA"], COULEURS["SPY"]]
+    fig = go.Figure()
+    for k, (nom, s) in enumerate(series.items()):
+        fig.add_trace(go.Scatter(x=s.index, y=s, name=f"{nom} — pire baisse {s.min():.2f} %".replace(".", ","),
+                                 mode="lines", fill="tozeroy", line=dict(color=couleurs[k % 2], width=1.1),
+                                 hovertemplate="%{y:.2f} %<extra>" + nom + "</extra>"))
+    return _mise_en_page(fig, titre, "Drawdown (%)", x_titre="Séance (valorisation à la clôture)", hauteur=320)
+
+
+def sharpe_contre_turnover(eff: pd.DataFrame, sharpe_bh: float, retenue: str | None = None) -> go.Figure:
+    """B09 : Sharpe net de test contre turnover, une étiquette par source ; buy-and-hold en pointillé."""
+    couleurs = [COULEURS["SPY"] if s == retenue else COULEURS["DIA"] for s in eff["source"]]
+    fig = go.Figure(go.Scatter(
+        x=eff["turnover"], y=eff["sharpe"], mode="markers+text", text=eff["source"], textposition="top center",
+        marker=dict(size=13, color=couleurs), customdata=eff[["couts_usd", "n_transactions"]],
+        hovertemplate="%{text}<br>Sharpe net : %{y:.3f}<br>Turnover : %{x:.2f}<br>Frais + glissement : "
+                      "%{customdata[0]:,.0f} $<br>Trades : %{customdata[1]}<extra></extra>"))
+    fig.add_hline(y=sharpe_bh, line_dash="dash", line_color=COULEURS["SPY"],
+                  annotation_text=f"buy-and-hold ({sharpe_bh:.3f})".replace(".", ","),
+                  annotation_position="top right")
+    fig.add_hline(y=0, line_width=0.8, line_color="black")
+    fig = _mise_en_page(fig, "Sharpe net contre rotation du portefeuille — test, coûts ×1",
+                        "Sharpe net (test)", x_titre="Turnover (somme des |Δw|, sans unité)", hauteur=440)
+    fig.update_layout(hovermode="closest", showlegend=False)
+    return fig

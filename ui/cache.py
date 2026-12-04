@@ -343,3 +343,32 @@ def _courbes_d06(sig: tuple) -> pd.DataFrame:
 def courbes_d06() -> pd.DataFrame:
     """reports/d06/courbe_capital.csv (courbes de capital du backtest D06)."""
     return _courbes_d06(_signature("reports/d06/courbe_capital.csv"))
+
+
+# --------------------------------------------------------------------------- Backtesting
+
+@st.cache_data(show_spinner="Backtest en cours (paramètres gelés)…")
+def _backtest(source: str, fenetre: str, couts_x: float, sig: tuple) -> dict:
+    from src import backtest as B
+    p = parametres_strategie()
+    return B.executer_backtest(source, p["parametres"][source], fenetre, couts_x,
+                               signaux(), ohlc_actif(), risque_serie())
+
+
+def backtest(source: str, fenetre: str, couts_x: float) -> dict:
+    """``backtest.executer_backtest`` (stratégie, buy-and-hold, cash), mis en cache."""
+    return _backtest(source, fenetre, couts_x, _signature_strategie())
+
+
+# --------------------------------------------------------------------------- Paper Trading
+
+@st.cache_data(show_spinner=False)
+def _journal_paper(sig: tuple):
+    from src import paper_trading as PT
+    return PT.charger_journal(sig[0][0])
+
+
+def journal_paper():
+    """Journal de paper trading de D08 (reports/d08/), ou None s'il n'existe pas encore."""
+    from src import paper_trading as PT
+    return _journal_paper(_signature(PT.JOURNAL))
