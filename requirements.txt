@@ -23,6 +23,9 @@ ipykernel==7.4.0
 nbformat==5.11.1
 nbconvert==7.17.2
 
+# --- Application (D07) ---
+streamlit==1.68.0
+
 # --- Tests ---
 pytest==9.2.0
 

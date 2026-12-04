@@ -1,0 +1,20 @@
+# Configuration Streamlit de l'application Quant Lab B09 (D07).
+
+[theme]
+base = "light"
+primaryColor = "#1F4E79"            # bleu sobre : couleur principale unique
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F5F9"
+textColor = "#1B1F24"
+font = "sans serif"
+
+[client]
+showSidebarNavigation = false       # la barre latérale commune (ui/theme.py) liste les vues dans l'ordre du parcours
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false            # aucune statistique d'usage envoyée : aucune requête réseau
+
+[server]
+address = "localhost"               # écoute locale seulement : pas d'exposition au réseau, pas de recherche d'IP externe
+runOnSave = false
