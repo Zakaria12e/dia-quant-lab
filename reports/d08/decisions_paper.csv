@@ -1,0 +1,2 @@
+date_decision,date_execution,source,prevision_pct,sigma_pct,var95_usd,etat_signal,poids_signal,poids_risque,w_cible,w_avant,w_execute,ordre,motif,horodatage_utc,mode,donnees_sha256,gel_sha256
+2026-12-04,2026-12-07,Foret,-0.1030046161215182,1.2285941627824388,2072.6653387332817,0,0.0,0.96494111356265,0.0,0.0,0.0,False,"prévision -0,103 % ≤ seuil d'entrée 0,00 % → rester en cash ; pas d'ordre (déjà en cash)",2026-12-06T16:39:46.435895+00:00,direct,9525f6c4c70a1923,5a5e99f1981acc7a

@@ -193,8 +193,9 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 127 tests, 0 échec (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07)
-# Sans PyTorch : 124 passent et les 3 tests du MLP de D05 sont ignorés
+# Attendu : 152 tests collectés (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07, 25 D08) : 151 passent, 0 échec,
+# et 1 est ignoré (rejeu complet de D08, RUN_SLOW=1)
+# Sans PyTorch : 148 passent et 4 sont ignorés (les 3 tests du MLP de D05 et le rejeu complet)
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -234,7 +235,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07 · D08)
 
 ### D02 — Données et audit
 
@@ -347,12 +348,27 @@ reports/
 | 03 Risk Management : volatilité conditionnelle, VaR, Expected Shortfall, contraintes de position et exposition | `pages/3_Risk_Management.py` ; `src/controle_risque.py` ; `src/risk.py` : `risk_today()`, `risk_series()` |
 | 04 Trading Strategy : règle explicite, signal daté, motif, quantité cible, rester liquide | `pages/4_Trading_Strategy.py` ; `src/strategy.py` : `decision_today()`, `regle_ecrite()`, `decisions_du_jour()`, `historique_decisions()` |
 | 05 Backtesting : courbe de capital, opérations, frais, drawdown, statistiques nettes, buy-and-hold ; expérience B09 | `pages/5_Backtesting.py` ; `src/backtest.py` : `executer_backtest()`, `resume_b09()` |
-| 06 Paper Trading : ordres fictifs sur nouvelles séances, journal exportable, état du portefeuille | `pages/6_Paper_Trading.py` ; `src/paper_trading.py` (lit le journal écrit par D08, n'invente aucune séance) |
+| 06 Paper Trading : ordres fictifs sur nouvelles séances, journal exportable, état du portefeuille | `pages/6_Paper_Trading.py` ; `src/paper_trading.py` (moteur de D08 ; la vue lit le registre et le journal, n'invente aucune séance) |
 | Affichage des modèles et des résultats | accueil `app.py` et `src/synthese.py` ; vues 02 à 05, chiffres relus dans `models/` et `reports/` |
 | Mode démonstration | `ui/theme.py` : `DEMO_MODE=1` ou interrupteur, bandeau sur chaque page ; `.streamlit/config.toml` : écoute locale, aucune statistique d'usage |
 | Parcours complet reproductible | §16 « Parcours de démonstration (5 minutes) » |
 | Aucun calcul hors de `src/`, mêmes chiffres que les notebooks, aucune requête réseau en démonstration | `tests/test_app.py` (15 tests, `streamlit.testing.v1.AppTest`) |
 | Tests des fonctions ajoutées à `src/` pour l'application | `tests/test_synthese.py`, `tests/test_marche_labo.py`, `tests/test_risque_strategie_app.py`, `tests/test_backtest_paper_app.py` |
+
+### D08 — Paper trading
+
+| Exigence du cahier | Fichier(s) livré(s) |
+|:---|:---|
+| Stratégie gelée, suivie sur au moins cinq séances réelles nouvelles | `src/paper_trading.py` : `jour()`, `mettre_a_jour_barres()`, `completer_registre()` ; `python -m src.paper_trading jour` (§18) |
+| Signal daté, prévision du modèle gelé sans ré-ajustement | `src/paper_trading.py` : `decider_seance()` (réutilise `ml_pipeline.prevoir`, `risk.risk_series`, `strategy.decider`) → `reports/d08/decisions_paper.csv` |
+| Décision enregistrée avant la séance, jamais modifiée | `ecrire_registre()` (ajout seulement, refuse toute réécriture) ; champ `mode` (`direct` / `rattrapage` / `rejeu`) ; horodatage UTC ; empreintes `donnees_sha256` et `gel_sha256` |
+| Ordre fictif, frais et glissement, état du portefeuille | `reconstruire_journal()` (appelle `backtest.simuler` : mêmes règles que D06) → `reports/d08/journal_paper_trading.csv` |
+| Une absence d'ordre est un résultat valide, avec son motif | colonne `motif` de chaque ligne (texte de `strategy.decider`) ; `sens = rien` |
+| Journal exportable | bouton d'export CSV de la vue 06 ; `reports/d08/journal_paper_trading.csv` |
+| Nouvelles séances sans toucher au snapshot de D02 | `data/paper/barres_paper.parquet` ; `raccorder()` (échelle de prix et contrôle des rendements) |
+| Le moteur redonne le backtest de D06 | `tests/test_paper_trading.py` : `test_rejeu_egal_backtest_d06_sur_les_premieres_seances`, `test_rejeu_complet_egal_backtest_d06` (`RUN_SLOW=1`) |
+| Anti-fuite, gel, registre, raccord, horloge, lecture Yahoo (25 tests) | `tests/test_paper_trading.py` |
+| Vue 06 : état, ordre en attente, séances en direct, journal | `pages/6_Paper_Trading.py` ; `ui/cache.py` : `registre_paper()` |
 
 ### Paramètres gelés (configs/frozen.yaml)
 
@@ -398,7 +414,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 127 passed (sans PyTorch : 124 passed, 3 skipped)
+python -m pytest -q                            # attendu : 151 passed, 1 skipped (sans PyTorch : 148 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -534,7 +550,7 @@ reports/d05/
 ```bash
 python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
 python -m pytest tests/test_strategy_backtest.py tests/test_modele_gele.py -q   # attendu : 18 passed
-python -m pytest -q                            # attendu : 127 passed (sans PyTorch : 124 passed, 3 skipped)
+python -m pytest -q                            # attendu : 151 passed, 1 skipped (sans PyTorch : 148 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
 # Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
 ```
@@ -635,14 +651,14 @@ python -m pytest tests/test_app.py -q          # attendu : 15 passed
 
 ## 16. Parcours de démonstration (5 minutes)
 
-Lancer l'application en démonstration (`$env:DEMO_MODE="1"; python -m streamlit run app.py`). L'accueil s'ouvre : bandeau « Mode démonstration — données gelées du 2026-11-19 », la question B09, le parcours en six étapes et quatre chiffres — R²_oos de test de la Forêt −0,04 %, VaR 95 % de 1 495 $ pour la séance du 2026-11-02, Sharpe net de test 0,168 contre 0,896 pour le buy-and-hold, 127 tests. Les six vues s'ouvrent par la barre latérale ou par les étapes de l'accueil.
+Lancer l'application en démonstration (`$env:DEMO_MODE="1"; python -m streamlit run app.py`). L'accueil s'ouvre : bandeau « Mode démonstration — données gelées du 2026-11-19 », la question B09, le parcours en six étapes et quatre chiffres — R²_oos de test de la Forêt −0,04 %, VaR 95 % de 1 495 $ pour la séance du 2026-11-02, Sharpe net de test 0,168 contre 0,896 pour le buy-and-hold, 152 tests. Les six vues s'ouvrent par la barre latérale ou par les étapes de l'accueil.
 
 1. **01 · Market Data.** Choisir « DIA et SPY », puis « Base 100 » : les fenêtres d'apprentissage, de validation et de test apparaissent en fond. Onglet **Qualité** : 3 contrôles sur 36 signalent des anomalies, et les 12 séances extrêmes tombent en 2020 (mars, avril, juin) et en avril 2025. Onglet **Mise à jour** : le bouton de téléchargement est grisé en démonstration.
 2. **02 · Model Laboratory.** Lire l'encadré « À retenir » : aucun des 11 modèles ne bat la moyenne historique de façon significative sur le test. Onglet D05, fenêtre « Test », modèle « Forêt » : au survol du graphique, la date de la prévision et la séance prévue. Cliquer « Relancer l'entraînement D03 » (une vingtaine de secondes) : l'application annonce des chiffres identiques aux rapports enregistrés.
 3. **03 · Risk Management.** Les quatre cartes de la séance du 2026-11-02 : σ 0,89 % par jour, VaR 95 % de 1 495 $, ES 95 % de 2 116 $. Passer la VaR à 99 % : violations en rouge. Plus bas, le poids maximal autorisé (100 %, la VaR restant sous le budget de 2 000 $) et le tableau de vérification de D04.
 4. **04 · Trading Strategy.** La règle en quatre étapes avec les paramètres gelés de la Forêt. Signal du jour : décision le 2026-10-28, exécution le 2026-10-29, prévision 0,008 %, aucun ordre, position maintenue à 100 %, avec le motif complet. Changer de source pour comparer les décisions.
 5. **05 · Backtesting.** Cliquer « Lancer le backtest » (Forêt, test, coûts ×1) : Sharpe net 0,168 contre 0,896 pour le buy-and-hold, 8 672 $ de frais et de glissement en 137 trades. Passer les coûts à ×2 et relancer : Sharpe −0,187. Télécharger le journal en CSV. Onglet **Expérience B09** : Sharpe net contre turnover, une étiquette par source.
-6. **06 · Paper Trading.** Le message « Le paper trading (D08) n'a pas encore démarré » et l'aperçu de l'ordre fictif de la prochaine séance, en argent fictif. Aucune séance n'est inventée : le journal apparaîtra avec D08.
+6. **06 · Paper Trading.** Tant que `python -m src.paper_trading jour` n'a pas été lancé : le message « Le paper trading (D08) n'a pas encore démarré » et l'aperçu de l'ordre fictif. Ensuite : l'ordre fictif en attente (lu dans le registre), le nombre de séances suivies en direct, le portefeuille et le journal exportable. Aucune séance n'est inventée.
 
 ---
 
@@ -659,3 +675,54 @@ Chacun de nous doit pouvoir expliquer les modèles, le backtest et la chaîne de
 Les seeds et les paramètres gelés sont versionnés dans `configs/frozen.yaml`. Les graphiques sont titrés, les unités indiquées, les prévisions confrontées à leurs réalisations. Quand une approche échoue, nous l'expliquons plutôt que de la retirer du rapport : un échec compris vaut mieux qu'un résultat flatteur inexpliqué.
 
 Aucun argent réel n'intervient à aucune étape du projet, et aucun compte de courtage réel n'est ouvert.
+
+## 18. Paper trading (D08)
+
+Argent fictif : 100 000 $ virtuels, aucun ordre n'est transmis à un courtier. D08 suit la stratégie **gelée** de D06 (Forêt, paramètres de `models/strategy_params.json`, modèle `models/prevision_foret.joblib`, risque `models/risk_params.json`) sur des séances réelles **postérieures au 2026-10-30**, fin du snapshot et du test. Rien n'est ré-estimé ni ré-sélectionné.
+
+### Deux fichiers, dont le premier est écrit avant la séance
+
+| Fichier | Rôle |
+|:---|:---|
+| `reports/d08/decisions_paper.csv` | **Registre des décisions.** Après la clôture de t : prévision du modèle gelé pour t+1, risque (σ, VaR 95 %), poids visé, motif, horodatage UTC, empreintes des données et des fichiers gelés. Une ligne par séance, **ajoutée à la fin** ; une ligne écrite n'est jamais modifiée (`ecrire_registre` refuse toute réécriture). |
+| `reports/d08/journal_paper_trading.csv` | **Journal des séances**, lu par la vue 06. Reconstruit à chaque exécution depuis le registre et les prix réels, avec le moteur de D06 (`backtest.simuler` : exécution à l'ouverture de t+1, 0,05 % de frais et 0,05 % de glissement par côté, valorisation à la clôture). |
+| `data/paper/barres_paper.parquet` | Prix des séances nouvelles, en ajout seulement. Le snapshot de `data/` n'est jamais modifié. |
+
+### Chaque jour de bourse (≈ 10 minutes)
+
+```bash
+# Après la clôture (16 h 15 à New York = 21 h 15 UTC l'hiver, 22 h 15 au Maroc) :
+python -m src.paper_trading jour          # télécharge les séances closes, ajoute la décision de demain, réécrit le journal
+git add reports/d08 data/paper
+git commit -m "D08 : décision pour la séance du <date>"
+git push                                   # AVANT l'ouverture de demain (14 h 30 UTC l'hiver, 13 h 30 UTC l'été)
+```
+
+La commande affiche l'état (séances suivies, séances **en direct**, valeur), la décision en attente et son motif. Sans réseau : `--sans-reseau`. Lecture seule : `python -m src.paper_trading etat`. Un jour de bourse manqué n'est pas perdu : au lancement suivant, la décision manquante est calculée avec les seules données ≤ t et marquée `rattrapage`.
+
+### Le champ `mode` : ce qui compte comme séance réelle
+
+| Mode | Signification | Compte pour les 5 séances du cahier |
+|:---|:---|:---:|
+| `direct` | décision écrite **avant** l'ouverture de la séance qu'elle commande (09 h 30 à New York) | oui |
+| `rattrapage` | écrite après l'ouverture ; la décision est la même, mais ce n'est plus une preuve en direct | non |
+| `rejeu` | rejeu volontaire de séances passées, dans `reports/d08/rejeu/` (`python -m src.paper_trading rejeu --debut 2026-10-30 --fin 2026-12-03`) | non |
+
+L'horodatage est celui de l'horloge de la machine : il n'est une preuve que par la **date du commit Git poussé** avant l'ouverture. C'est pourquoi la commande rappelle le `git push`.
+
+### Garde-fous
+
+- **Anti-fuite** : `decider_seance` écarte toute barre postérieure à t ; les variables du modèle sont datées t−1 au plus tard (`ml_features.build_features`) ; `tests/test_paper_trading.py` sabote les prix futurs et vérifie que la décision ne bouge pas.
+- **Fichiers gelés** : chaque ligne porte l'empreinte (`gel_sha256`) de la règle, du modèle de risque, de la configuration et du modèle de prévision. Si l'un d'eux change, `GelModifie` arrête le suivi.
+- **Raccord des prix** : Yahoo ré-ajuste tout l'historique à chaque dividende. Les barres nouvelles sont ramenées sur l'échelle de prix déjà stockée (facteur de la dernière séance commune) ; si les rendements de la zone de recouvrement diffèrent de plus de 1e-5, le raccord est refusé et rien n'est écrit. Une séance n'est ajoutée que si elle est close et présente pour DIA et SPY.
+- **Séance sans décision** : le journal refuse de se construire (`JournalIncomplet`) plutôt que de supposer « pas d'ordre ».
+
+### Vérification : le moteur redonne le backtest
+
+Rejouer **toute** la fenêtre de test de D06 (458 séances, du 2025-01-02 au 2026-10-29) avec ce moteur, séance après séance, sans jamais voir le futur, redonne la courbe de `reports/d06/courbe_capital.csv` à 1e-15 près (valeur finale 102 441,91 $), les mêmes 137 trades, les mêmes frais (4 336,05 $) et les mêmes motifs. Les 60 premières séances sont vérifiées par `pytest` ; le rejeu complet par `RUN_SLOW=1 python -m pytest tests/test_paper_trading.py` (≈ 2 minutes).
+
+### Limites assumées
+
+- Prix **ajustés** des dividendes, comme en D06 : le dividende est implicitement réinvesti. Les prix exécutés ne sont donc pas les cours bruts affichés par un courtier.
+- Le calendrier de bourse vient de `risk.seance_suivante` (`pandas_market_calendars`). Si le jour réel suivant diffère (fermeture exceptionnelle), `charger_barres` ne trouvera pas la séance annoncée et le journal s'arrêtera sur une erreur explicite.
+- Seule la source retenue en D06 est suivie, et seulement si son modèle est gelé (Ridge, Forêt, Boosting). Cinq séances en direct est un minimum de démonstration : elles ne démontrent aucune performance.

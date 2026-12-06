@@ -372,3 +372,15 @@ def journal_paper():
     """Journal de paper trading de D08 (reports/d08/), ou None s'il n'existe pas encore."""
     from src import paper_trading as PT
     return _journal_paper(_signature(PT.JOURNAL))
+
+
+@st.cache_data(show_spinner=False)
+def _registre_paper(sig: tuple):
+    from src import paper_trading as PT
+    return PT.lire_registre(sig[0][0])
+
+
+def registre_paper():
+    """Registre des décisions de paper trading (reports/d08/), vide s'il n'existe pas encore."""
+    from src import paper_trading as PT
+    return _registre_paper(_signature(PT.REGISTRE))
