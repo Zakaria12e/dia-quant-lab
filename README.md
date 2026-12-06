@@ -193,9 +193,10 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 152 tests collectés (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07, 25 D08) : 151 passent, 0 échec,
+# Attendu : 172 tests collectés (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07, 25 D08, 20 D09) : 171 passent, 0 échec,
 # et 1 est ignoré (rejeu complet de D08, RUN_SLOW=1)
-# Sans PyTorch : 148 passent et 4 sont ignorés (les 3 tests du MLP de D05 et le rejeu complet)
+# Sans PyTorch : 168 passent et 4 sont ignorés (les 3 tests du MLP de D05 et le rejeu complet)
+# Tant que reports/d09/manifeste.json n'existe pas, un test D09 de plus est ignoré (§19)
 ```
 
 ### Étape 3 — Regénérer le notebook D03
@@ -235,7 +236,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07 · D08)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07 · D08 · D09)
 
 ### D02 — Données et audit
 
@@ -370,6 +371,17 @@ reports/
 | Anti-fuite, gel, registre, raccord, horloge, lecture Yahoo (25 tests) | `tests/test_paper_trading.py` |
 | Vue 06 : état, ordre en attente, séances en direct, journal | `pages/6_Paper_Trading.py` ; `ui/cache.py` : `registre_paper()` |
 
+### D09 — Tests, graines, reproductibilité
+
+| Exigence | Fichier(s) livré(s) |
+|:---|:---|
+| Une graine, versionnée, pour toute source d'aléa | `seed: 42` dans `configs/frozen.yaml` ; `src/reproductibilite.py` : `graine()`, `fixer_graines()` ; contrôle statique `test_aucune_source_d_alea_sans_graine_dans_src` |
+| Dépendances figées à la version exacte | `requirements.txt` ; `test_toutes_les_dependances_sont_figees_a_une_version_exacte` ; `python -m src.reproductibilite environnement` |
+| Empreinte des données, de la configuration, des modèles et des rapports | `reports/d09/manifeste.json` ; `python -m src.reproductibilite manifeste` puis `verifier` |
+| Reconstruction en une commande | `python -m src.reproductibilite reconstruire` (ou `make reconstruire`) → `reports/d09/reconstruction.csv` |
+| Environnement propre, sans réseau | `.github/workflows/tests.yml` (Python 3.14, `DEMO_MODE=1`, PyTorch CPU, tests) ; `Makefile` |
+| Tests de la reproductibilité (20 tests) | `tests/test_reproductibilite.py` |
+
 ### Paramètres gelés (configs/frozen.yaml)
 
 | Paramètre | Valeur |
@@ -414,7 +426,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 151 passed, 1 skipped (sans PyTorch : 148 passed, 4 skipped)
+python -m pytest -q                            # attendu : 171 passed, 1 skipped (sans PyTorch : 168 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -550,7 +562,7 @@ reports/d05/
 ```bash
 python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
 python -m pytest tests/test_strategy_backtest.py tests/test_modele_gele.py -q   # attendu : 18 passed
-python -m pytest -q                            # attendu : 151 passed, 1 skipped (sans PyTorch : 148 passed, 4 skipped)
+python -m pytest -q                            # attendu : 171 passed, 1 skipped (sans PyTorch : 168 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
 # Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
 ```
@@ -726,3 +738,50 @@ Rejouer **toute** la fenêtre de test de D06 (458 séances, du 2025-01-02 au 202
 - Prix **ajustés** des dividendes, comme en D06 : le dividende est implicitement réinvesti. Les prix exécutés ne sont donc pas les cours bruts affichés par un courtier.
 - Le calendrier de bourse vient de `risk.seance_suivante` (`pandas_market_calendars`). Si le jour réel suivant diffère (fermeture exceptionnelle), `charger_barres` ne trouvera pas la séance annoncée et le journal s'arrêtera sur une erreur explicite.
 - Seule la source retenue en D06 est suivie, et seulement si son modèle est gelé (Ridge, Forêt, Boosting). Cinq séances en direct est un minimum de démonstration : elles ne démontrent aucune performance.
+
+## 19. Reproductibilité (D09)
+
+Quatre garanties, chacune vérifiable par une commande lancée depuis la racine du dépôt.
+
+| Garantie | Commande | Ce qu'elle dit |
+|:---|:---|:---|
+| Les versions sont celles de `requirements.txt` | `python -m src.reproductibilite environnement` | Tableau paquet par paquet (`ok`, `ecart`, `absent`) ; `--strict` donne un code d'erreur au moindre écart |
+| Rien n'a bougé depuis le gel | `python -m src.reproductibilite verifier` | Compare l'empreinte SHA-256 des données, de la configuration, des modèles gelés et des CSV D02-D06 à `reports/d09/manifeste.json` |
+| Les rapports se refabriquent | `python -m src.reproductibilite reconstruire` | Rejoue les notebooks 02 à 06 **dans une copie** du dépôt (réseau coupé) et compare chaque CSV produit au CSV du dépôt |
+| Les tests passent en environnement propre | `.github/workflows/tests.yml` | À chaque push : installation depuis zéro, `environnement --strict`, `verifier`, `pytest` |
+
+### Créer le manifeste (une fois, puis après chaque ré-exécution volontaire d'un notebook)
+
+```bash
+python -m src.reproductibilite verifier        # état actuel (refuse s'il n'y a pas encore de manifeste)
+python -m src.reproductibilite manifeste       # écrit reports/d09/manifeste.json
+python -m src.reproductibilite manifeste --maj # remplace un manifeste existant, sciemment
+```
+
+Le manifeste enregistre aussi l'environnement qui a produit les fichiers (Python, système, versions). Les durées mesurées (`temps_calcul*.csv`) en sont exclues : elles changent à chaque exécution. Les empreintes des fichiers texte ignorent CRLF et LF, de sorte qu'un même dépôt donne la même empreinte sous Windows et sous Linux. Le paper trading (`data/paper`, `reports/d08`) a ses propres empreintes (§18).
+
+### Lire le résultat de `reconstruire`
+
+`reports/d09/reconstruction.csv` : une ligne par notebook (durée, `ok` / `echec` / `delai`) et une par fichier comparé.
+
+- `identique` : mêmes valeurs au bit près ;
+- `tolerable` : mêmes lignes, colonnes et textes ; les nombres diffèrent de moins de 1e-4 (absolu + relatif). La colonne `ecart_max` donne l'écart réel, `colonne` la colonne concernée ;
+- `different` : un écart plus grand, ou une forme, un texte ou une colonne différents. Ce n'est pas forcément une erreur, c'est une alerte à expliquer.
+
+Les champs d'horodatage des JSON (`date_gel`) sont ignorés.
+
+### Ce que nous avons mesuré
+
+- **D06 est reproductible au bit près des flottants** : le notebook 06 rejoué seul donne des écarts de 1e-10 sur la valeur finale et les montants, et les paramètres de risque gelés sont identiques.
+- **D04 dépend de la plate-forme** : les optimiseurs `arch` et `statsmodels` ne convergent pas exactement au même point selon le système et la version de Python. Sur une machine Linux avec Python 3.13, certaines valeurs de `grille_modeles.csv` s'écartent de 0,03 ; les modèles retenus ne changent pas, mais les rapports ne se reproduisent pas à 1e-6. Quand D04 est rejoué avant D06, cet écart se propage aux poids et à la courbe de capital (`courbe_capital.csv`, de l'ordre du dixième de dollar sur 100 000 $).
+- **Les cinq notebooks ont été exécutés avec quatre versions de Python** (3.10, 3.12, 3.13, 3.14, lisibles dans `metadata.language_info` de chaque notebook). La référence est celle de l'en-tête de `requirements.txt` ; `environnement` signale tout écart.
+
+### Seeds
+
+La graine de `configs/frozen.yaml` pilote : `random_state` des forêts et du boosting, `torch.manual_seed` et le déterminisme du MLP (`src/models/deep.py`), le générateur du test ES d'Acerbi-Székely (`np.random.default_rng(seed)`). Ridge et les modèles ARIMA n'ont pas d'aléa. `test_aucune_source_d_alea_sans_graine_dans_src` lit le code de `src/` et échoue si un modèle à aléa ou un `default_rng()` n'a pas de graine.
+
+### Limites assumées
+
+- `reconstruire` demande un environnement complet (Jupyter, PyTorch pour le notebook 05) et dure plusieurs minutes (notebook 05 et MLP compris).
+- La CI vérifie que le dépôt se construit et se teste depuis zéro ; elle ne remplace pas `reconstruire`, trop long pour s'exécuter à chaque push.
+- Un écart d'environnement (`ecart`) n'invalide pas un résultat, il dit seulement que la reproduction à l'identique n'est plus garantie.

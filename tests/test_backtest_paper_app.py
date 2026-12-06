@@ -38,12 +38,14 @@ def test_backtest_de_la_vue_egal_resultats_nets(contexte, fenetre, couts_x):
     nets = pd.read_csv(D06 / "resultats_nets.csv")
     nets = nets[(nets["fenetre"] == fenetre) & (nets["couts_x"] == couts_x)].set_index("strategie")
     tableau = res["tableau"].set_index("strategie")
+    # Tolérance 1e-9 (D09) : les rapports ont été écrits sur une autre machine ; numpy/pandas ne
+    # somment pas les flottants dans le même ordre d'une version à l'autre (écarts mesurés ~5e-11).
     for strategie in (source, B.NOM_BUY_AND_HOLD, B.NOM_CASH):
         for col in ("rendement_annuel_pct", "volatilite_annuelle_pct", "drawdown_max_pct", "turnover",
                     "couts_usd", "n_transactions", "var95_pct", "es95_pct", "pire_seance_pct"):
-            assert tableau.at[strategie, col] == pytest.approx(nets.at[strategie, col], rel=1e-12, abs=1e-12)
+            assert tableau.at[strategie, col] == pytest.approx(nets.at[strategie, col], rel=1e-9, abs=1e-9)
         a, b = tableau.at[strategie, "sharpe"], nets.at[strategie, "sharpe"]
-        assert (np.isnan(a) and np.isnan(b)) or a == pytest.approx(b, rel=1e-12)
+        assert (np.isnan(a) and np.isnan(b)) or a == pytest.approx(b, rel=1e-9)
     assert set(res["drawdowns"]) == {source, B.NOM_BUY_AND_HOLD}
 
 

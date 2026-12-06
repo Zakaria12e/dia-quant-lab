@@ -1,0 +1,177 @@
+{
+  "environnement": {
+    "paquets": {
+      "arch": "9.0.0",
+      "ipykernel": "6.27.1",
+      "joblib": "1.6.0",
+      "jupyter": "1.1.1",
+      "matplotlib": "3.11.2",
+      "nbconvert": "7.11.0",
+      "nbformat": "5.9.2",
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "pandas-market-calendars": "5.6.1",
+      "plotly": "5.24.1",
+      "pyarrow": "18.1.0",
+      "pytest": "8.4.2",
+      "pyyaml": "6.0.1",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.16.3",
+      "statsmodels": "0.14.6",
+      "streamlit": "1.68.0",
+      "torch": "2.15.0+cpu",
+      "yfinance": "1.0"
+    },
+    "python": "3.12.3",
+    "systeme": "Windows-10-10.0.19045-SP0"
+  },
+  "fichiers": {
+    "configs/frozen.yaml": {
+      "octets": 2968,
+      "sha256": "846c9e8911c15d7afb43be121cb9d5dd63afe244d5f14e6b40c412c47fcad10e"
+    },
+    "data/dia_spy_2026-11-19.parquet": {
+      "octets": 214268,
+      "sha256": "77fbc38df91f4b5b6ea0b4de191089b40aad81989347a512f465154cece2252e"
+    },
+    "models/prevision_foret.joblib": {
+      "octets": 457306,
+      "sha256": "92d1ad99000511f6dea7127d3898d901dd0d7a7ff8bb4fc596ae4e37972fc37c"
+    },
+    "models/risk_params.json": {
+      "octets": 732,
+      "sha256": "a41c082d9db4775ec89733f32515255384bef018fce3600d45a792d457da3f7b"
+    },
+    "models/strategy_params.json": {
+      "octets": 1108,
+      "sha256": "5f2c805e220ff47d54f3319b507fe4313a0159840ae9486b99ebf1fab7a95421"
+    },
+    "reports/d02/audit_qualite.csv": {
+      "octets": 2580,
+      "sha256": "7a31b22a24e90d2960d28c63c8fd24f6a3c8d3ea0c174cf5dd9d9bdfc82c5e2d"
+    },
+    "reports/d03/comparatif_test.csv": {
+      "octets": 643,
+      "sha256": "6917a33c9bc5401dfc5ce5aa7b6f4cbafe938e7419436592a32c7ff6a128c16b"
+    },
+    "reports/d03/comparatif_validation.csv": {
+      "octets": 639,
+      "sha256": "756cda8d51ae8d2eebb1f87c4914115b4d7f1f10ecef1d1d3ce1fc3c083b7d87"
+    },
+    "reports/d03/diagnostics_residus.csv": {
+      "octets": 404,
+      "sha256": "a8bdcc699f3c100e50eaba81a2879f00040c8d07c5120a391364ef6f6526d4f4"
+    },
+    "reports/d03/previsions_datees.csv": {
+      "octets": 204186,
+      "sha256": "a17bacf3aa87af10a83aabc854afaafb4b0cf4fe415028bd205b4718129e84bb"
+    },
+    "reports/d04/arch_lm.csv": {
+      "octets": 591,
+      "sha256": "760c514526b9427c9d27670b878c507d9c469a446fd209fd5031e35f6b61f1e7"
+    },
+    "reports/d04/diagnostics_residus_std.csv": {
+      "octets": 671,
+      "sha256": "142a004497b6290d283918bdc228304b6a2be25b033221a276997d0538dcc04e"
+    },
+    "reports/d04/dm_volatilite.csv": {
+      "octets": 1715,
+      "sha256": "3895a92c8965164fe347b117ca36cb6c9ebf9ec48fe9eab5585c462b9cd3bece"
+    },
+    "reports/d04/eval_volatilite.csv": {
+      "octets": 3161,
+      "sha256": "5f1094e45c897901db12434f71e4b414676902c972b7427861b55460d1c3d567"
+    },
+    "reports/d04/grille_modeles.csv": {
+      "octets": 2001,
+      "sha256": "1354150f7294a32cedd32b09a3e896c7d41ac122b1d3cd90bf73b72c51c8c5bc"
+    },
+    "reports/d04/parametres_retenu.csv": {
+      "octets": 655,
+      "sha256": "31bb9c01e96ef130e5b47f68fae50b68163cdbdb5e7bf5ead1b82e7665dfbab1"
+    },
+    "reports/d04/risque_date.csv": {
+      "octets": 178766,
+      "sha256": "a27b280f20d038ad4ff4a11f6368f12cb7e3cd843fb0dfadff2ddda44fa9265c"
+    },
+    "reports/d04/verification_var_es.csv": {
+      "octets": 3317,
+      "sha256": "45b594aa135153a9e52356b6a5cc97ba7e670c5fa70c925bb601381538bb52b9"
+    },
+    "reports/d05/comparatif_test.csv": {
+      "octets": 778,
+      "sha256": "5544cc91fa9e65568fd195d01485d7efd7f0a108db7de210c37753a3915ff58d"
+    },
+    "reports/d05/comparatif_validation.csv": {
+      "octets": 769,
+      "sha256": "b1a0725e2ea7a4b939af6206a759bc1f2f798ff51f582796dd663ea82b82e142"
+    },
+    "reports/d05/grille_boosting.csv": {
+      "octets": 560,
+      "sha256": "336d681a3d90c765a81667c478fa61546d0b646c3fd222fb53f4135498cd5e16"
+    },
+    "reports/d05/grille_foret.csv": {
+      "octets": 779,
+      "sha256": "10e1d65f569a23791e834189a0d444cc87d7c82f53739a192537f1c497e906f8"
+    },
+    "reports/d05/grille_mlp.csv": {
+      "octets": 412,
+      "sha256": "79e4b4ad4027b710b8a56b03849678e9c5f9b49cc77ef5d2e091665396d62385"
+    },
+    "reports/d05/grille_ridge.csv": {
+      "octets": 314,
+      "sha256": "a2d3d9b5c7a8f1262e3a9a66619334fd8df60080fdb7a25779109b0beb467d59"
+    },
+    "reports/d05/hyperparametres_retenus.csv": {
+      "octets": 621,
+      "sha256": "759189a528f4a597d5a1bc9cd7ca1c01fa2d21be74996099f9e92088a68c315e"
+    },
+    "reports/d05/importances.csv": {
+      "octets": 946,
+      "sha256": "f5d44989560ee3bff54824bd2ad66e6721b86bf92b904ce7a41d9eca882183bd"
+    },
+    "reports/d05/mlp_courbe_apprentissage.csv": {
+      "octets": 10041,
+      "sha256": "aff37bfe906fe9b896187143be5bb0cd2a0beb132c4982ca6290239a8d4a8bb4"
+    },
+    "reports/d05/previsions_datees_test.csv": {
+      "octets": 74312,
+      "sha256": "83521cdb051a6acf7a0a213be6655980f140a4a1c9f69dcb3e253efb3328deb0"
+    },
+    "reports/d05/previsions_datees_validation.csv": {
+      "octets": 81667,
+      "sha256": "b5c331b65546d5218cd9652af6a718de120f84a0c993eefb5a1d17e3d591f1f8"
+    },
+    "reports/d06/courbe_capital.csv": {
+      "octets": 409138,
+      "sha256": "1a6c12158893d9c505272f241d45fc147cf2d7a26d6803624d4250dbfcbd9c39"
+    },
+    "reports/d06/efficience_b09.csv": {
+      "octets": 784,
+      "sha256": "c5f2796c2e199888e36267e86b009bbf3b04f45c66c670cca5f20e8bcf4f5992"
+    },
+    "reports/d06/grille_validation.csv": {
+      "octets": 112347,
+      "sha256": "2c1ab0c46ca06252f8400310a02cd1d7fb3077894e8fbe12b6280ee5f460fb8e"
+    },
+    "reports/d06/journal_trades_test.csv": {
+      "octets": 41383,
+      "sha256": "19e4b80da9023ed57e41b59e5f2632c3375e560cc0b29ff978f409ae1cf88a32"
+    },
+    "reports/d06/resultats_nets.csv": {
+      "octets": 11886,
+      "sha256": "fbcd4848d69a28952e1d63ac68cdd3e2d7877c16357cf1416fdfdc647adff269"
+    },
+    "reports/d06/sensibilite_couts.csv": {
+      "octets": 1127,
+      "sha256": "4726c05105e322b67755fc6216a16cf65256eb817988238710d8b373ff1c7940"
+    },
+    "requirements.txt": {
+      "octets": 1466,
+      "sha256": "84505aabbd411b69508ee08a5ce17b3358c34d7815f9820282bb1df0d3d8c044"
+    }
+  },
+  "genere_le_utc": "2026-12-06T17:54:41+00:00",
+  "graine": 42,
+  "version": 1
+}

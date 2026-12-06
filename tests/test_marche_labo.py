@@ -134,11 +134,17 @@ def test_comparer_aux_rapports_detecte_un_ecart():
 
 
 def test_reentrainement_d03_redonne_les_rapports():
-    """Le pipeline D03 de src/ redonne exactement les comparatifs du notebook D03."""
+    """Le pipeline D03 de src/ redonne les comparatifs du notebook D03 (tolérance 1e-4, cf. D09).
+
+    Les optimiseurs de statsmodels ne convergent pas au bit près d'une plate-forme à l'autre :
+    on mesure des écarts de l'ordre de 1e-6 sur Linux. 1e-4 reste très en deçà de la précision
+    des rapports (quelques décimales) et ne cache aucun changement de modèle.
+    """
     r = L.executer_d03()
     assert r["ordre"] == (0, 0, 3)
     for fen in ("validation", "test"):
-        assert L.comparer_aux_rapports(r["comparatifs"][fen], L.comparatif("D03", fen))["identique"].all()
+        res = L.comparer_aux_rapports(r["comparatifs"][fen], L.comparatif("D03", fen), tolerance=1e-4)
+        assert res["identique"].all()
 
 
 def test_resume_qualite_lu_dans_l_audit(ohlcv):

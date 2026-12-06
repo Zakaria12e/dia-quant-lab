@@ -25,5 +25,5 @@ __pycache__/
 .DS_Store
 .claude
 Thumbs.db
-
+Claude outputs/
 # Note : data/*.parquet est intentionnellement versionné (snapshot daté)
