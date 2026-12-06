@@ -134,17 +134,21 @@ def test_comparer_aux_rapports_detecte_un_ecart():
 
 
 def test_reentrainement_d03_redonne_les_rapports():
-    """Le pipeline D03 de src/ redonne les comparatifs du notebook D03 (tolérance 1e-4, cf. D09).
+    """Le pipeline D03 de src/ redonne les comparatifs du notebook D03 (tolérance 1e-3, cf. D09).
 
-    Les optimiseurs de statsmodels ne convergent pas au bit près d'une plate-forme à l'autre :
-    on mesure des écarts de l'ordre de 1e-6 sur Linux. 1e-4 reste très en deçà de la précision
-    des rapports (quelques décimales) et ne cache aucun changement de modèle.
+    Les optimiseurs de statsmodels ne convergent pas au bit près d'une machine à l'autre, même
+    avec les mêmes versions de paquets : sur la ligne SARIMAX, des écarts de 1e-6 à 3,5e-5 ont été
+    mesurés (Python 3.13 et 3.14, Linux) et davantage sur l'intégration continue GitHub. 1e-3
+    reste très en deçà de la précision des rapports et ne cache aucun changement de modèle :
+    le modèle retenu, la liste des modèles et leur classement par RMSE sont, eux, comparés exactement.
     """
     r = L.executer_d03()
     assert r["ordre"] == (0, 0, 3)
     for fen in ("validation", "test"):
-        res = L.comparer_aux_rapports(r["comparatifs"][fen], L.comparatif("D03", fen), tolerance=1e-4)
-        assert res["identique"].all()
+        nouveau, enregistre = r["comparatifs"][fen], L.comparatif("D03", fen)
+        assert list(nouveau["modele"]) == list(enregistre["modele"]), "classement par RMSE différent"
+        res = L.comparer_aux_rapports(nouveau, enregistre, tolerance=1e-3)
+        assert res["identique"].all(), "\n" + res.to_string(index=False)
 
 
 def test_resume_qualite_lu_dans_l_audit(ohlcv):
