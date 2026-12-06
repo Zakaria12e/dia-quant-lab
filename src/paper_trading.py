@@ -578,6 +578,26 @@ def ordre_en_attente(registre: pd.DataFrame, journal: pd.DataFrame | None) -> di
     return out
 
 
+def ordre_propose(en_attente: dict, journal: pd.DataFrame | None, capital: float,
+                  dernier_cours: float, ticker: str = "DIA") -> dict:
+    """Traduit la décision en attente en ordre concret : sens, montant, nombre de parts.
+
+    Le portefeuille est valorisé à sa dernière valeur connue (``capital`` s'il n'y a pas de
+    journal) ; le montant est ``(poids visé − poids actuel) × valeur`` et le nombre de parts
+    est estimé au dernier cours connu. L'exécution réelle se fait à l'OUVERTURE de la séance,
+    avec frais et glissement : ces chiffres sont donc une estimation.
+    Retourne un dict : ticker, sens, valeur_portefeuille, montant_usd, parts, cash_apres_usd,
+    poids_avant, poids_vise, dernier_cours.
+    """
+    valeur = float(journal["valeur"].iloc[-1]) if journal is not None and len(journal) else float(capital)
+    w_avant, w_vise = float(en_attente["w_avant"]), float(en_attente["w_execute"])
+    montant = (w_vise - w_avant) * valeur if bool(en_attente["ordre"]) else 0.0
+    return {"ticker": ticker, "sens": en_attente["sens"], "valeur_portefeuille": valeur,
+            "montant_usd": abs(montant), "parts": abs(montant) / float(dernier_cours),
+            "cash_apres_usd": valeur * (1.0 - w_vise), "poids_avant": w_avant, "poids_vise": w_vise,
+            "dernier_cours": float(dernier_cours)}
+
+
 # ---------------------------------------------------------------------------
 # Orchestration et ligne de commande
 # ---------------------------------------------------------------------------

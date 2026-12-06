@@ -193,9 +193,9 @@ Sans réseau, positionner `DEMO_MODE=1` : le code lira le snapshot existant.
 
 ```bash
 python -m pytest tests/ -v
-# Attendu : 172 tests collectés (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07, 25 D08, 20 D09) : 171 passent, 0 échec,
+# Attendu : 178 tests collectés (22 D02/D03, 14 D04, 28 D05, 18 D06, 45 D07, 27 D08, 24 D09) : 177 passent, 0 échec,
 # et 1 est ignoré (rejeu complet de D08, RUN_SLOW=1)
-# Sans PyTorch : 168 passent et 4 sont ignorés (les 3 tests du MLP de D05 et le rejeu complet)
+# Sans PyTorch : 174 passent et 4 sont ignorés (les 3 tests du MLP de D05 et le rejeu complet)
 # Tant que reports/d09/manifeste.json n'existe pas, un test D09 de plus est ignoré (§19)
 ```
 
@@ -368,7 +368,7 @@ reports/
 | Journal exportable | bouton d'export CSV de la vue 06 ; `reports/d08/journal_paper_trading.csv` |
 | Nouvelles séances sans toucher au snapshot de D02 | `data/paper/barres_paper.parquet` ; `raccorder()` (échelle de prix et contrôle des rendements) |
 | Le moteur redonne le backtest de D06 | `tests/test_paper_trading.py` : `test_rejeu_egal_backtest_d06_sur_les_premieres_seances`, `test_rejeu_complet_egal_backtest_d06` (`RUN_SLOW=1`) |
-| Anti-fuite, gel, registre, raccord, horloge, lecture Yahoo (25 tests) | `tests/test_paper_trading.py` |
+| Anti-fuite, gel, registre, raccord, horloge, lecture Yahoo, ordre proposé en parts (27 tests) | `tests/test_paper_trading.py` |
 | Vue 06 : état, ordre en attente, séances en direct, journal | `pages/6_Paper_Trading.py` ; `ui/cache.py` : `registre_paper()` |
 
 ### D09 — Tests, graines, reproductibilité
@@ -379,8 +379,10 @@ reports/
 | Dépendances figées à la version exacte | `requirements.txt` ; `test_toutes_les_dependances_sont_figees_a_une_version_exacte` ; `python -m src.reproductibilite environnement` |
 | Empreinte des données, de la configuration, des modèles et des rapports | `reports/d09/manifeste.json` ; `python -m src.reproductibilite manifeste` puis `verifier` |
 | Reconstruction en une commande | `python -m src.reproductibilite reconstruire` (ou `make reconstruire`) → `reports/d09/reconstruction.csv` |
+| Guide utilisateur : installer, lancer, comprendre les six vues, paper trading, dépannage | `GUIDE_UTILISATEUR.md` |
+| Aucun secret exposé | `.env` dans `.gitignore`, `.env.example` sans clé ; `test_aucun_secret_dans_les_fichiers_du_depot` |
 | Environnement propre, sans réseau | `.github/workflows/tests.yml` (Python 3.14, `DEMO_MODE=1`, PyTorch CPU, tests) ; `Makefile` |
-| Tests de la reproductibilité (20 tests) | `tests/test_reproductibilite.py` |
+| Tests de la reproductibilité, de la sécurité et du guide (24 tests) | `tests/test_reproductibilite.py` |
 
 ### Paramètres gelés (configs/frozen.yaml)
 
@@ -426,7 +428,7 @@ reports/
 
 ```bash
 python -m pip install -r requirements.txt      # ajoute arch (>= 7.0)
-python -m pytest -q                            # attendu : 171 passed, 1 skipped (sans PyTorch : 168 passed, 4 skipped)
+python -m pytest -q                            # attendu : 177 passed, 1 skipped (sans PyTorch : 174 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/04_risque.ipynb
 # Durée ~40 s — exécute le notebook, écrit reports/d04/ et models/risk_params.json
 ```
@@ -562,7 +564,7 @@ reports/d05/
 ```bash
 python -m pip install -r requirements.txt      # aucune dépendance nouvelle pour D06
 python -m pytest tests/test_strategy_backtest.py tests/test_modele_gele.py -q   # attendu : 18 passed
-python -m pytest -q                            # attendu : 171 passed, 1 skipped (sans PyTorch : 168 passed, 4 skipped)
+python -m pytest -q                            # attendu : 177 passed, 1 skipped (sans PyTorch : 174 passed, 4 skipped)
 python -m nbconvert --to notebook --execute --inplace notebooks/06_strategie_backtest.ipynb --ExecutePreprocessor.timeout=600
 # Durée ~1 min 20 — grille sur la validation, évaluation, écrit reports/d06/ et models/strategy_params.json
 ```
@@ -670,7 +672,7 @@ Lancer l'application en démonstration (`$env:DEMO_MODE="1"; python -m streamlit
 3. **03 · Risk Management.** Les quatre cartes de la séance du 2026-11-02 : σ 0,89 % par jour, VaR 95 % de 1 495 $, ES 95 % de 2 116 $. Passer la VaR à 99 % : violations en rouge. Plus bas, le poids maximal autorisé (100 %, la VaR restant sous le budget de 2 000 $) et le tableau de vérification de D04.
 4. **04 · Trading Strategy.** La règle en quatre étapes avec les paramètres gelés de la Forêt. Signal du jour : décision le 2026-10-28, exécution le 2026-10-29, prévision 0,008 %, aucun ordre, position maintenue à 100 %, avec le motif complet. Changer de source pour comparer les décisions.
 5. **05 · Backtesting.** Cliquer « Lancer le backtest » (Forêt, test, coûts ×1) : Sharpe net 0,168 contre 0,896 pour le buy-and-hold, 8 672 $ de frais et de glissement en 137 trades. Passer les coûts à ×2 et relancer : Sharpe −0,187. Télécharger le journal en CSV. Onglet **Expérience B09** : Sharpe net contre turnover, une étiquette par source.
-6. **06 · Paper Trading.** Tant que `python -m src.paper_trading jour` n'a pas été lancé : le message « Le paper trading (D08) n'a pas encore démarré » et l'aperçu de l'ordre fictif. Ensuite : l'ordre fictif en attente (lu dans le registre), le nombre de séances suivies en direct, le portefeuille et le journal exportable. Aucune séance n'est inventée.
+6. **06 · Paper Trading.** Tant que `python -m src.paper_trading jour` n'a pas été lancé : le message « Le paper trading (D08) n'a pas encore démarré » et l'aperçu de l'ordre fictif. Ensuite : l'ordre fictif en attente (lu dans le registre) traduit en parts et en dollars, le nombre de séances suivies en direct, le portefeuille et le journal exportable. Aucune séance n'est inventée.
 
 ---
 

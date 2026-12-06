@@ -69,6 +69,20 @@ if en_attente is not None:
     with c3:
         C.carte_metrique("Part investie visée", 100 * en_attente["w_execute"], "%", decimales=0)
     st.info(f"**Motif :** {en_attente['motif']}")
+    date_cours, cours = cache.dernier_cours_dia()
+    o = PT.ordre_propose(en_attente, journal, cfg["capital"], cours)
+    if o["sens"] == "rien":
+        st.success(f"**Ordre proposé : aucun.** On garde la position actuelle ({100 * o['poids_vise']:.0f} % investi, "
+                   f"{C.texte_valeur(o['cash_apres_usd'], '$')} en liquidités sur "
+                   f"{C.texte_valeur(o['valeur_portefeuille'], '$')}).")
+    else:
+        st.success(f"**Ordre proposé : {SENS[o['sens']].lower()} environ {o['parts']:,.2f} parts de {o['ticker']}**, "
+                   f"soit {C.texte_valeur(o['montant_usd'], '$')} (de {100 * o['poids_avant']:.0f} % à "
+                   f"{100 * o['poids_vise']:.0f} % du portefeuille de {C.texte_valeur(o['valeur_portefeuille'], '$')}). "
+                   f"Liquidités après l'ordre : {C.texte_valeur(o['cash_apres_usd'], '$')}.")
+    st.caption(f"Estimation au dernier cours connu ({date_cours.date()}, {cours:,.2f} $). L'exécution fictive a lieu "
+               "à l'ouverture de la séance, avec 0,05 % de frais et 0,05 % de glissement : les chiffres réels du "
+               "journal peuvent légèrement différer. Seul le DIA est négocié ; le SPY n'est qu'une variable explicative.")
     st.caption("Décision enregistrée dans reports/d08/decisions_paper.csv, avant la séance qu'elle commande : "
                "ce fichier ne s'écrit qu'en ajoutant des lignes.")
 else:

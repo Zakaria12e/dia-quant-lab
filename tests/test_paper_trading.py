@@ -366,3 +366,26 @@ def test_pas_de_telechargement_en_mode_demonstration(monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "1")
     with pytest.raises(RuntimeError, match="DEMO_MODE"):
         PT._telecharger_yfinance(pd.Timestamp("2026-10-30"))
+
+
+def _decision_type(**kw):
+    base = {"ordre": True, "w_avant": 0.0, "w_execute": 0.5, "sens": "acheter"}
+    base.update(kw)
+    return base
+
+
+def test_ordre_propose_achat_depuis_le_cash_sans_journal():
+    o = PT.ordre_propose(_decision_type(), None, capital=100_000.0, dernier_cours=400.0)
+    assert o["sens"] == "acheter" and o["valeur_portefeuille"] == 100_000.0
+    assert o["montant_usd"] == pytest.approx(50_000.0) and o["parts"] == pytest.approx(125.0)
+    assert o["cash_apres_usd"] == pytest.approx(50_000.0)
+
+
+def test_ordre_propose_vente_et_absence_d_ordre_utilisent_la_valeur_du_journal():
+    journal = pd.DataFrame({"valeur": [100_000.0, 110_000.0]})
+    vente = PT.ordre_propose(_decision_type(w_avant=1.0, w_execute=0.0, sens="vendre"), journal, 100_000.0, 440.0)
+    assert vente["montant_usd"] == pytest.approx(110_000.0) and vente["parts"] == pytest.approx(250.0)
+    assert vente["cash_apres_usd"] == pytest.approx(110_000.0)
+    rien = PT.ordre_propose(_decision_type(ordre=False, w_avant=1.0, w_execute=1.0, sens="rien"),
+                            journal, 100_000.0, 440.0)
+    assert rien["montant_usd"] == 0.0 and rien["parts"] == 0.0 and rien["cash_apres_usd"] == pytest.approx(0.0)

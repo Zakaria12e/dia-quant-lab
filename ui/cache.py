@@ -384,3 +384,18 @@ def registre_paper():
     """Registre des décisions de paper trading (reports/d08/), vide s'il n'existe pas encore."""
     from src import paper_trading as PT
     return _registre_paper(_signature(PT.REGISTRE))
+
+
+@st.cache_data(show_spinner=False)
+def _dernier_cours_dia(sig: tuple):
+    from src import paper_trading as PT
+    barres = PT.charger_barres()
+    dia = barres[barres["ticker"] == "DIA"].sort_values("date")
+    return pd.Timestamp(dia["date"].iloc[-1]), float(dia["close"].iloc[-1])
+
+
+def dernier_cours_dia():
+    """(date, cours de clôture ajusté) de la dernière séance connue du DIA, snapshot et paper trading compris."""
+    from src import data as data_mod
+    from src import paper_trading as PT
+    return _dernier_cours_dia(_signature(data_mod.latest_snapshot(), PT.BARRES))

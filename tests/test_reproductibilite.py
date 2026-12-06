@@ -10,12 +10,16 @@ Ce qu'ils garantissent
 - toutes les dépendances de requirements.txt sont figées à une version exacte ;
 - la comparaison d'environnement signale un écart et une absence ;
 - la reconstruction compare les CSV avec une tolérance, refuse un notebook inconnu et ne
-  modifie jamais le dépôt d'origine.
+  modifie jamais le dépôt d'origine ;
+- aucun secret n'est versionné : .env est ignoré, .env.example ne contient aucune clé, et le
+  dépôt ne contient aucun motif de clé ou de mot de passe ;
+- le guide utilisateur donne l'installation, le lancement et les tests.
 """
 
 import ast
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -282,3 +286,59 @@ def test_reconstruire_rejoue_dans_une_copie_sans_toucher_au_depot(tmp_path):
     assert etat["reports/d02/env.csv"] == "identique"    # DEMO_MODE=1 était posé pour le notebook
     apres = {p.relative_to(racine): p.read_bytes() for p in racine.rglob("*") if p.is_file()}
     assert apres == avant                                # ni notebook exécuté, ni rapport réécrit
+
+
+# ---------------------------------------------------------------------------
+# Sécurité et guide utilisateur
+# ---------------------------------------------------------------------------
+
+DOSSIERS_IGNORES = {".git", ".venv", "venv", "env", "__pycache__", ".pytest_cache", ".ipynb_checkpoints",
+                    "Claude outputs", "node_modules"}
+SUFFIXES_TEXTE = {".py", ".md", ".txt", ".yaml", ".yml", ".json", ".toml", ".cfg", ".ipynb", ".example", ""}
+MOTIFS_SECRETS = {
+    "clé AWS": re.compile(r"AKIA[0-9A-Z]{16}"),
+    "clé Alpaca": re.compile(r"\bPK[A-Z0-9]{18}\b"),
+    "clé de type sk-": re.compile(r"\bsk-[A-Za-z0-9]{20,}"),
+    "jeton GitHub": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
+    "clé privée": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "affectation d'un secret": re.compile(
+        r"(?i)\b(api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|access[_-]?token)\b"
+        r"\s*[=:]\s*['\"]?[A-Za-z0-9/+_\-]{16,}"),
+}
+
+
+def _fichiers_texte_du_depot():
+    for chemin in sorted(RACINE.rglob("*")):
+        if not chemin.is_file() or DOSSIERS_IGNORES & set(chemin.relative_to(RACINE).parts):
+            continue
+        if chemin.name in (".env",) or chemin.suffix.lower() not in SUFFIXES_TEXTE:
+            continue
+        yield chemin
+
+
+def test_env_est_ignore_et_l_exemple_ne_contient_aucune_cle():
+    ignore = (RACINE / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".env" in [l.strip() for l in ignore], ".env doit figurer dans .gitignore"
+    exemple = RACINE / ".env.example"
+    assert exemple.exists(), ".env.example manquant"
+    affectations = [l.strip() for l in exemple.read_text(encoding="utf-8").splitlines()
+                    if l.strip() and not l.strip().startswith("#")]
+    assert affectations == ["DEMO_MODE=1"], f"Seule DEMO_MODE=1 est attendue, trouvé : {affectations}"
+
+
+def test_aucun_secret_dans_les_fichiers_du_depot():
+    trouvailles = []
+    for chemin in _fichiers_texte_du_depot():
+        texte = chemin.read_text(encoding="utf-8", errors="ignore")
+        for nom, motif in MOTIFS_SECRETS.items():
+            for m in motif.finditer(texte):
+                trouvailles.append(f"{chemin.relative_to(RACINE).as_posix()} : {nom}")
+                break
+    assert not trouvailles, "Secrets possibles :\n" + "\n".join(trouvailles)
+
+
+def test_le_guide_utilisateur_donne_installation_lancement_et_tests():
+    guide = (RACINE / "GUIDE_UTILISATEUR.md").read_text(encoding="utf-8")
+    for attendu in ("pip install -r requirements.txt", "streamlit run app.py", "DEMO_MODE",
+                    "python -m pytest", "src.reproductibilite", "src.paper_trading jour", ".env.example"):
+        assert attendu in guide, f"Le guide ne mentionne pas : {attendu}"
