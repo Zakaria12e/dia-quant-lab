@@ -1,0 +1,2 @@
+date_seance,date_decision,source,prevision_pct,sens,quantite_echangee,prix_execute,frais_usd,glissement_usd,cash,quantite,valeur,w,motif,mode,horodatage_decision_utc
+2026-12-07,2026-12-04,Foret,-0.1030046161215182,rien,0.0,,0.0,0.0,100000.0,0.0,100000.0,0.0,"prévision -0,103 % ≤ seuil d'entrée 0,00 % → rester en cash ; pas d'ordre (déjà en cash)",direct,2026-12-06T16:39:46.435895+00:00
