@@ -236,7 +236,7 @@ reports/
 
 ---
 
-## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07 · D08 · D09)
+## 9. Table de correspondance cahier → fichiers (D02 · D03 · D04 · D05 · D06 · D07 · D08 · D09· D10)
 
 ### D02 — Données et audit
 
@@ -383,6 +383,15 @@ reports/
 | Aucun secret exposé | `.env` dans `.gitignore`, `.env.example` sans clé ; `test_aucun_secret_dans_les_fichiers_du_depot` |
 | Environnement propre, sans réseau | `.github/workflows/tests.yml` (Python 3.14, `DEMO_MODE=1`, PyTorch CPU, tests) ; `Makefile` |
 | Tests de la reproductibilité, de la sécurité et du guide (24 tests) | `tests/test_reproductibilite.py` |
+
+### D10 — Rapport et défense
+
+| Exigence du cahier | Fichier(s) livré(s) |
+|:---|:---|
+| Présentation de soutenance | [`presentation/Quant_Lab_B09.pptx`](presentation/Quant_Lab_B09.pptx) |
+| Vidéo de la présentation | [YouTube : présentation du projet](https://youtu.be/793fxlXmhHc?si=Xosg-Kj8mcZE_Ngx) |
+| Vidéo de démonstration de l'application | [YouTube : démo de l'application](https://youtu.be/kvCdrlnyLfs?si=S9sT-szgy65NTzJE) |
+| Démonstration live | application Streamlit (§15) ; parcours de démonstration (§16) |
 
 ### Paramètres gelés (configs/frozen.yaml)
 
